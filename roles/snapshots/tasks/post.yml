@@ -1,0 +1,47 @@
+---
+- name: List what this run changed on the root filesystem
+  ansible.builtin.command: "snapper -c root status {{ snapshots_pre.stdout }}..0"
+  register: snapshots_run_changes
+  changed_when: false
+  become: true
+  when: snapshots_pre.stdout is defined
+
+- name: Keep only the changes this run made itself
+  ansible.builtin.set_fact:
+    snapshots_run_changed: >-
+      {{ snapshots_run_changes.stdout_lines
+         | map('regex_replace', '^[^ ]+ +', '')
+         | reject('match', '^(' ~ (snapshots_run_noise | map('regex_escape') | join('|')) ~ ')')
+         | list | length > 0 }}
+  when: snapshots_pre.stdout is defined
+
+- name: Pair the snapshot before this run with one after it
+  ansible.builtin.command: >-
+    snapper -c root create --type post --pre-number {{ snapshots_pre.stdout }}
+    --cleanup-algorithm number --description "site.yml"
+  changed_when: true
+  become: true
+  when: snapshots_pre.stdout is defined and snapshots_run_changed | bool
+
+- name: Drop the snapshot before this run, since it changed nothing
+  ansible.builtin.command: "snapper -c root delete {{ snapshots_pre.stdout }}"
+  changed_when: false
+  become: true
+  when: snapshots_pre.stdout is defined and not snapshots_run_changed | bool
+
+- name: Check whether snapper manages the root filesystem now
+  ansible.builtin.stat:
+    path: "{{ snapshots_config }}"
+  register: snapshots_root_managed_now
+  when: snapshots_pre.stdout is not defined
+
+- name: Take a first snapshot of the provisioned system
+  ansible.builtin.command: >-
+    snapper -c root create --type single
+    --cleanup-algorithm number --description "site.yml, first run"
+  changed_when: true
+  become: true
+  when:
+    - snapshots_pre.stdout is not defined
+    - snapshots_root_managed_now.stat.exists | default(false)
+    - not ansible_check_mode

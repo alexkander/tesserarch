@@ -12,7 +12,8 @@ It is built one piece at a time, each one usable on its own.
 
 ## Quickstart
 
-On a minimal Arch install, as the everyday user with sudo:
+On a minimal Arch install (archinstall's **Minimal** profile, Btrfs with its default subvolumes, the
+Limine boot loader), as the everyday user with sudo:
 
 ```bash
 sudo pacman -S --needed git
@@ -33,7 +34,29 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Piece | Choice |
 | --- | --- |
 | Drivers | found by the bootstrap from the PCI graphics controllers and the CPU, nothing to choose: firmware (`linux-firmware`, `sof-firmware`), the CPU's microcode, Mesa's Vulkan and video drivers for Intel or AMD, and for an NVIDIA GPU from Turing on the open driver (`nvidia-open`, or `nvidia-open-dkms` with the headers when another kernel is installed) with its video decoding. On a laptop where NVIDIA is not the only GPU, the integrated one keeps driving the desktop |
+| Restore points | snapper on `/`, bootable from Limine's menu |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed |
+
+## Restore points
+
+Snapper takes snapshots of `/` at three moments:
+
+| When | Snapshots | Kept |
+| --- | --- | --- |
+| Every pacman or yay transaction, updates included | a pre/post pair, described by the command (snap-pac) | `NUMBER_LIMIT` |
+| Every run of `site.yml` | one pre/post pair for the whole run, described `site.yml`; none when the run changed nothing on `/` | `NUMBER_LIMIT` |
+| Every hour | a timeline snapshot | 5 hourly, 7 daily |
+
+The limits are `snapshots_settings` in `roles/snapshots/defaults/main.yml`. The pacman transactions
+inside a run take no pairs of their own: the run sets `SNAP_PAC_SKIP`.
+
+`/home`, `/var/log` and the package cache are their own subvolumes, so they are not in the
+snapshots and a rollback leaves them as they are.
+
+Every snapshot is an entry under *Snapshots* in Limine's boot menu, with the kernel it was taken
+with (limine-snapper-sync). To go back: boot the snapshot, check it works, then run
+`limine-snapper-restore`, or accept the notification it shows. `snapper -c root list` lists them;
+`limine-snapper-list` shows those in the boot menu.
 
 ## Your own layer
 

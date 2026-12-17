@@ -1,0 +1,76 @@
+---
+- name: Read the kernel command line
+  ansible.builtin.command: cat /proc/cmdline
+  register: snapshots_proc_cmdline
+  changed_when: false
+  check_mode: false
+
+- name: Read the kernel command line kept for new boot entries
+  ansible.builtin.slurp:
+    src: /etc/kernel/cmdline
+  register: snapshots_kept_cmdline
+  failed_when: false
+  become: true
+
+# Follows the running system, so a disk encrypted after the install gets its unlock parameters;
+# snapshots_cmdline_kept words added for the next boot stay until that boot runs with them.
+- name: Keep the running system's kernel command line for new boot entries
+  ansible.builtin.copy:
+    dest: /etc/kernel/cmdline
+    content: "{{ (snapshots_running + snapshots_pending) | join(' ') }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  vars:
+    snapshots_running: "{{ snapshots_proc_cmdline.stdout.split() }}"
+    snapshots_pending: >-
+      {{ (snapshots_kept_cmdline.content | default('') | b64decode).split()
+         | select('in', snapshots_cmdline_kept) | reject('in', snapshots_running) | list }}
+  when: "'rootflags=subvol=@ ' in snapshots_proc_cmdline.stdout ~ ' '"
+  notify: Rebuild the Limine boot entries
+
+- name: Read the initramfs hooks
+  ansible.builtin.command: grep -E '^HOOKS=' /etc/mkinitcpio.conf
+  register: snapshots_hooks
+  changed_when: false
+  check_mode: false
+
+- name: Boot read-only snapshots through an overlay
+  ansible.builtin.replace:
+    path: /etc/mkinitcpio.conf
+    regexp: '^(HOOKS=\(.*\bfilesystems)\b(?! (sd-)?btrfs-overlayfs)'
+    replace: "\\1 {{ 'sd-btrfs-overlayfs' if ' systemd ' in snapshots_hooks.stdout else 'btrfs-overlayfs' }}"
+  become: true
+  notify: Rebuild the Limine boot entries
+
+- name: Check whether Limine has its entries at the ESP root
+  ansible.builtin.stat:
+    path: "{{ snapshots_esp }}/limine.conf"
+  register: snapshots_limine_conf
+  become: true
+
+- name: Create the Limine boot entries
+  ansible.builtin.command: limine-update
+  become: true
+  changed_when: true
+  when: not snapshots_limine_conf.stat.exists
+
+- name: Rebuild the Limine boot entries now
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the Limine entries at the ESP root
+  ansible.builtin.slurp:
+    src: "{{ snapshots_esp }}/limine.conf"
+  register: snapshots_limine_entries
+  become: true
+  check_mode: false
+  failed_when: "'protocol: linux' not in (snapshots_limine_entries.content | b64decode)"
+  when: not ansible_check_mode
+
+# Limine reads the config next to its EFI binary first, so archinstall's copy would hide the snapshot entries.
+- name: Remove archinstall's Limine config
+  ansible.builtin.file:
+    path: "{{ snapshots_archinstall_limine_conf }}"
+    state: absent
+  become: true

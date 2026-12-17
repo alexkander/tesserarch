@@ -1,0 +1,29 @@
+---
+- name: Install snapper, and snap-pac for a snapshot pair around each pacman transaction
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [snapshots]
+  vars:
+    packages_pacman_wanted: "{{ snapshots_pacman }}"
+
+- name: Install the Limine hooks that list the snapshots in the boot menu
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: aur
+    apply:
+      tags: [snapshots]
+  vars:
+    packages_aur_wanted: "{{ snapshots_aur }}"
+
+# A snap-pac pre snapshot is taken while pacman holds its lock, so restoring one brings the lock back.
+- name: Clear a stale pacman lock at boot
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/pacman-db-lock.conf
+    content: |
+      r /var/lib/pacman/db.lck
+    owner: root
+    group: root
+    mode: "0644"
+  become: true

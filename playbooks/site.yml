@@ -2,6 +2,28 @@
 - name: Provision a tesserarch desktop
   hosts: workstation
   gather_facts: true
+  environment:
+    SNAP_PAC_SKIP: "y"
+  pre_tasks:
+    - name: Take a snapshot before this run
+      ansible.builtin.include_role:
+        name: alexkander.tesserarch.snapshots
+        tasks_from: pre
+        apply:
+          tags: [always]
+      tags: [always]
   roles:
     - role: alexkander.tesserarch.packages
+      tags: [packages]
     - role: alexkander.tesserarch.hardware
+      tags: [hardware]
+    - role: alexkander.tesserarch.snapshots
+      tags: [snapshots]
+  post_tasks:
+    - name: Close the snapshot pair of this run
+      ansible.builtin.include_role:
+        name: alexkander.tesserarch.snapshots
+        tasks_from: post
+        apply:
+          tags: [always]
+      tags: [always]

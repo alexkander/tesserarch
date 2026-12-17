@@ -1,0 +1,14 @@
+---
+- name: Check whether snapper manages the root filesystem
+  ansible.builtin.stat:
+    path: "{{ snapshots_config }}"
+  register: snapshots_root_managed
+
+- name: Take a snapshot before this run
+  ansible.builtin.command: >-
+    snapper -c root create --type pre --print-number
+    --cleanup-algorithm number --description "site.yml"
+  register: snapshots_pre
+  changed_when: false
+  become: true
+  when: snapshots_root_managed.stat.exists and not ansible_check_mode

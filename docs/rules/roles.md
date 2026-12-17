@@ -11,6 +11,9 @@ Every piece of the desktop is an Ansible role in `roles/`, run by `playbooks/sit
   computed from them is in `vars/main.yml`.
 - **A layer adds, it does not replace.** A list a layer may want to grow has a twin ending in
   `_extra`, empty by default, and the role uses both, so the base's own list stays as it is.
+- **A role installs its own packages**, listed in its defaults (`snapshots_pacman`, `snapshots_aur`)
+  and installed through the `packages` role's `pacman` and `aur` tasks, so a piece brings everything
+  it needs and the `packages` role keeps only the base.
 - **Idempotent and checkable.** A second run changes nothing, and `--check --diff` shows what a run
   would do: a command that only reads sets `changed_when: false` and `check_mode: false`, and one
   that writes says when it changed something.

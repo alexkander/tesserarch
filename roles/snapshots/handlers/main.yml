@@ -1,0 +1,5 @@
+---
+- name: Rebuild the Limine boot entries
+  ansible.builtin.command: limine-update
+  become: true
+  changed_when: true

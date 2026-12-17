@@ -1,0 +1,43 @@
+---
+- name: Install the packages, with pacman and yay
+  ansible.builtin.include_tasks:
+    file: pacman.yml
+    apply:
+      tags: [snapshots]
+  tags: [snapshots]
+
+- name: Let snapper manage the root filesystem
+  ansible.builtin.command: snapper -c root create-config /
+  args:
+    creates: "{{ snapshots_config }}"
+  become: true
+  tags: [snapshots]
+
+- name: Set how many snapshots snapper keeps
+  ansible.builtin.lineinfile:
+    path: "{{ snapshots_config }}"
+    regexp: "^{{ item.key }}="
+    line: '{{ item.key }}="{{ item.value }}"'
+  loop: "{{ snapshots_settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  become: true
+  tags: [snapshots]
+
+- name: Start the timeline and cleanup timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - snapper-timeline.timer
+    - snapper-cleanup.timer
+  become: true
+  tags: [snapshots]
+
+- name: List the snapshots in Limine's boot menu
+  ansible.builtin.include_tasks:
+    file: limine.yml
+    apply:
+      tags: [snapshots]
+  tags: [snapshots]
