@@ -1,0 +1,4 @@
+---
+- name: Say a reboot is needed
+  ansible.builtin.debug:
+    msg: "New drivers or firmware were installed: reboot to use them."

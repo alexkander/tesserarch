@@ -1,0 +1,11 @@
+---
+hardware_always: [linux-firmware, sof-firmware, mesa, vulkan-icd-loader]
+hardware_microcode:
+  GenuineIntel: intel-ucode
+  AuthenticAMD: amd-ucode
+hardware_gpu_packages:
+  "0x8086": [vulkan-intel, intel-media-driver]
+  "0x1002": [vulkan-radeon]
+hardware_nvidia_packages: [nvidia-utils, libva-nvidia-driver]
+hardware_kernels: [linux, linux-lts, linux-zen, linux-hardened]
+hardware_environment: "{{ ansible_facts.env.HOME }}/.config/environment.d/50-nvidia.conf"

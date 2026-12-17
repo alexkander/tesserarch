@@ -1,0 +1,27 @@
+---
+- name: Read the installed packages
+  ansible.builtin.package_facts:
+
+- name: Work out the packages this machine needs
+  ansible.builtin.set_fact:
+    hardware_extra_kernels: "{{ hardware_kernels | reject('equalto', 'linux') | select('in', ansible_facts.packages) }}"
+    hardware_packages: >-
+      {{ hardware_always
+         + ([hardware_microcode[ansible_facts.processor[1]]] if ansible_facts.processor[1] in hardware_microcode else [])
+         + (hardware_vendors | map('extract', hardware_gpu_packages) | select('defined') | flatten) }}
+
+- name: Add the NVIDIA driver, as a DKMS module when another kernel is installed
+  ansible.builtin.set_fact:
+    hardware_packages: >-
+      {{ hardware_packages + hardware_nvidia_packages
+         + (['nvidia-open'] if not hardware_extra_kernels
+            else ['nvidia-open-dkms'] + (hardware_kernels | select('in', ansible_facts.packages)
+                                         | map('regex_replace', '$', '-headers') | list)) }}
+  when: hardware_nvidia_gsp
+
+- name: Install the firmware, microcode and drivers this machine needs
+  community.general.pacman:
+    name: "{{ hardware_packages | unique }}"
+    state: present
+  become: true
+  notify: Say a reboot is needed

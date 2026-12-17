@@ -1,0 +1,63 @@
+---
+# Read from sysfs: lspci would wake a runtime-suspended NVIDIA GPU.
+- name: Read the graphics controllers on the PCI bus
+  ansible.builtin.shell: |
+    for device in /sys/bus/pci/devices/*; do
+      case $(cat "$device/class") in 0x03*) echo "$(cat "$device/vendor") $(cat "$device/device")";; esac
+    done
+  register: hardware_pci
+  changed_when: false
+  check_mode: false
+  tags: [hardware]
+
+- name: Work out the GPUs this machine has
+  ansible.builtin.set_fact:
+    hardware_vendors: "{{ hardware_pci.stdout_lines | map('split') | map('first') | unique }}"
+    hardware_nvidia_ids: >-
+      {{ hardware_pci.stdout_lines | select('match', '^0x10de ') | map('split') | map('last')
+         | map('int', base=16) | list }}
+  tags: [hardware]
+
+- name: Work out whether the NVIDIA driver applies
+  ansible.builtin.set_fact:
+    # Turing (0x1e00) and newer have the GSP the open kernel modules need.
+    hardware_nvidia_gsp: "{{ hardware_nvidia_ids | select('ge', 7680) | list | length > 0 }}"
+    hardware_nvidia_only: "{{ hardware_vendors == ['0x10de'] }}"
+  tags: [hardware]
+
+- name: Install the firmware, microcode and drivers, with pacman
+  ansible.builtin.include_tasks:
+    file: pacman.yml
+    apply:
+      tags: [hardware]
+  tags: [hardware]
+
+- name: Say an older NVIDIA GPU is left on the open nouveau driver
+  ansible.builtin.debug:
+    msg: >-
+      This NVIDIA GPU predates Turing, so the current driver does not support it. It stays on nouveau;
+      the legacy driver is nvidia-580xx-dkms in the AUR.
+  when: hardware_nvidia_ids and not hardware_nvidia_gsp
+  tags: [hardware]
+
+- name: Create the session environment directory
+  ansible.builtin.file:
+    path: "{{ hardware_environment | dirname }}"
+    state: directory
+    mode: "0755"
+  tags: [hardware]
+
+- name: Set the NVIDIA variables for the next session
+  ansible.builtin.template:
+    src: nvidia.conf.j2
+    dest: "{{ hardware_environment }}"
+    mode: "0644"
+  when: hardware_nvidia_gsp
+  tags: [hardware]
+
+- name: Remove them where there is no NVIDIA driver
+  ansible.builtin.file:
+    path: "{{ hardware_environment }}"
+    state: absent
+  when: not hardware_nvidia_gsp
+  tags: [hardware]
