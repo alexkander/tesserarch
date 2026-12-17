@@ -1,0 +1,5 @@
+---
+- name: Provision a tesserarch desktop
+  hosts: workstation
+  gather_facts: true
+  roles: []

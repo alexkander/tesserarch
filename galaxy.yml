@@ -1,0 +1,17 @@
+namespace: alexkander
+name: tesserarch
+version: 0.1.0
+readme: README.md
+authors:
+  - Alexander Rondon <me@alexkander.dev>
+description: A desktop built from scratch on plain Arch Linux with Hyprland and Quickshell, as an Ansible collection a personal layer builds on.
+license:
+  - MIT
+tags: [linux, archlinux, hyprland, quickshell, desktop, dotfiles]
+dependencies:
+  community.general: ">=10.0.0"
+repository: https://github.com/alexkander/tesserarch
+issues: https://github.com/alexkander/tesserarch/issues
+build_ignore:
+  - .collections
+  - .ansible
