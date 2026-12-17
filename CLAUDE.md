@@ -9,6 +9,7 @@ work reaches it, as the table says, and before calling that work done.
 | Document | Read it when |
 | --- | --- |
 | [docs/rules/agnostic.md](docs/rules/agnostic.md) | Writing anything that ships: code, defaults, docs or examples. Nothing may describe one machine, one person or one network, and only a thin, named part may depend on Arch or Hyprland |
+| [docs/rules/roles.md](docs/rules/roles.md) | Adding or changing a role: names, tags, variables, defaults, root |
 | [docs/rules/comments.md](docs/rules/comments.md) | Adding or changing a comment in code or configuration |
 | [docs/rules/git.md](docs/rules/git.md) | Before every commit and every push |
-| [docs/decisions.md](docs/decisions.md) | Before any design change: secrets, the bootstrap script, Ansible, layers |
+| [docs/decisions.md](docs/decisions.md) | Before any design change: secrets, the bootstrap script, Ansible, layers, Arch |

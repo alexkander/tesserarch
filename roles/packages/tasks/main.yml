@@ -1,0 +1,14 @@
+---
+- name: Packages from the official repositories, with pacman
+  ansible.builtin.include_tasks:
+    file: pacman.yml
+    apply:
+      tags: [packages]
+  tags: [packages]
+
+- name: Packages from the AUR, with yay
+  ansible.builtin.include_tasks:
+    file: aur.yml
+    apply:
+      tags: [packages]
+  tags: [packages]

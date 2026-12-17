@@ -36,3 +36,17 @@ such as the packages it adds.
 Why: a template repository mixes the base's history with the person's own, and every update of the
 base becomes a merge. A pinned dependency keeps the two histories apart: the layer moves to a new
 release of the base by changing one tag, and nothing personal ever lives in the base.
+
+## 5. Pure Arch: official repositories, Arch's kernel, the AUR through yay
+
+Packages come only from Arch's own `core`, `extra` and `multilib`, through Arch's mirrors, and the
+kernel is Arch's `linux`. What is not there comes from the AUR, built with `yay`, which the
+`packages` role builds from the AUR itself.
+
+Not used: repositories that replace Arch's binaries with builds of their own, or add their own
+kernel and prebuilt AUR packages.
+
+Why: Arch's own packages are the ones its bug trackers and wiki describe, and a kernel built outside
+Arch is the first suspect when a machine that runs plain Arch fine misbehaves. Arch is the base
+system today, not a requirement of the design: what only Arch has stays in the places the agnostic
+rule names.

@@ -1,0 +1,20 @@
+# Roles
+
+Every piece of the desktop is an Ansible role in `roles/`, run by `playbooks/site.yml` in order.
+
+- **One role, one piece.** A role does one thing a person would name (the drivers, the snapshots,
+  the bar), and its name says which.
+- **Tagged with its name.** Every task carries the role's name as its tag, an included file through
+  `apply: tags`, so `./bootstrap.sh --tags <role>` runs that piece alone.
+- **Variables start with the role's name** (`packages_pacman`, `hardware_kernels`). What a layer or
+  a machine may change is in `defaults/main.yml`, with a default that works on any machine; what is
+  computed from them is in `vars/main.yml`.
+- **A layer adds, it does not replace.** A list a layer may want to grow has a twin ending in
+  `_extra`, empty by default, and the role uses both, so the base's own list stays as it is.
+- **Idempotent and checkable.** A second run changes nothing, and `--check --diff` shows what a run
+  would do: a command that only reads sets `changed_when: false` and `check_mode: false`, and one
+  that writes says when it changed something.
+- **Root only where needed.** `become: true` goes on the tasks that need it, never on the play or a
+  whole role.
+- **What only one system has goes in a file named after it** (`pacman.yml`, `aur.yml`), as the
+  [agnostic rule](agnostic.md) asks.

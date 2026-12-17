@@ -1,0 +1,7 @@
+---
+- name: Install packages from the official repositories
+  community.general.pacman:
+    name: "{{ packages_pacman_wanted }}"
+    state: present
+  become: true
+  when: packages_pacman_wanted | length > 0

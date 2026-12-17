@@ -1,0 +1,78 @@
+---
+- name: Check whether yay is installed
+  ansible.builtin.command: pacman -T yay
+  register: packages_yay_present
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: packages_aur_wanted | length > 0
+
+- name: Check which AUR packages are missing
+  ansible.builtin.command: "pacman -T {{ item }}"
+  register: packages_aur_present
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  loop: "{{ packages_aur_wanted }}"
+
+- name: Install yay and the missing AUR packages
+  when:
+    - packages_aur_wanted | length > 0
+    - packages_yay_present.rc != 0 or (packages_aur_present.results | selectattr('rc', 'ne', 0) | list | length > 0)
+  block:
+    - name: Let this user run pacman without a password, for the builds only
+      ansible.builtin.copy:
+        dest: "{{ packages_aur_sudoers }}"
+        content: |
+          Defaults:{{ ansible_facts.user_id }} env_keep += "SNAP_PAC_SKIP"
+          {{ ansible_facts.user_id }} ALL=(root) NOPASSWD: /usr/bin/pacman
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s
+      become: true
+
+    - name: Create a build directory for yay
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: yay-build.
+      register: packages_yay_build
+      when: packages_yay_present.rc != 0
+
+    - name: Fetch yay's AUR recipe
+      ansible.builtin.git:
+        repo: "{{ packages_yay_repo }}"
+        dest: "{{ packages_yay_build.path }}/yay-bin"
+        depth: 1
+        version: master
+      when: packages_yay_present.rc != 0
+
+    - name: Build and install yay
+      ansible.builtin.command:
+        cmd: makepkg --syncdeps --install --noconfirm
+        chdir: "{{ packages_yay_build.path }}/yay-bin"
+      changed_when: true
+      when: packages_yay_present.rc != 0
+
+    - name: Build and install the missing AUR packages with yay
+      ansible.builtin.command: >-
+        yay -S --noconfirm --needed
+        {{ '--mflags --nocheck' if item.item in packages_aur_nocheck else '' }}
+        {{ item.item }}
+      changed_when: true
+      loop: "{{ packages_aur_present.results | selectattr('rc', 'ne', 0) | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+  always:
+    - name: Take the passwordless pacman grant away again
+      ansible.builtin.file:
+        path: "{{ packages_aur_sudoers }}"
+        state: absent
+      become: true
+
+    - name: Remove yay's build directory
+      ansible.builtin.file:
+        path: "{{ packages_yay_build.path }}"
+        state: absent
+      when: packages_yay_build.path is defined

@@ -28,6 +28,21 @@ show what a run would change without changing anything.
 Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside every repository;
 `bootstrap.sh` passes it to every run.
 
+## What it sets up today
+
+| Piece | Choice |
+| --- | --- |
+| Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed |
+
+## Your own layer
+
+A layer adds packages through variables, so the base's own lists stay as they are:
+
+| Variable | What it adds |
+| --- | --- |
+| `packages_pacman_extra`, `packages_aur_extra` | packages installed after the base's own |
+| `packages_aur_nocheck` | AUR packages built without running their tests |
+
 ## Licence
 
 The code is under the [MIT licence](LICENSE).

@@ -1,0 +1,11 @@
+---
+packages_pacman:
+  - base-devel
+  - git
+packages_pacman_extra: []
+packages_aur: []
+packages_aur_extra: []
+packages_aur_nocheck: []
+packages_yay_repo: https://aur.archlinux.org/yay-bin.git
+# sudoers applies the last rule that matches, so this file must sort after every other drop-in.
+packages_aur_sudoers: /etc/sudoers.d/zz-tesserarch-aur

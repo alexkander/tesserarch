@@ -7,3 +7,4 @@ layer pins a version, and a major version tells it the release needs something f
 
 - The collection `alexkander.tesserarch` and its bootstrap: Ansible installed, the collection
   installed from the clone, the playbook run against this machine.
+- Packages from the official repositories, and from the AUR through yay; a layer adds its own.
