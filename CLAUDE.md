@@ -1,0 +1,14 @@
+# CLAUDE.md
+
+Guidance for Claude Code sessions working in this repository. [README.md](README.md) is the human
+entry point: purpose, layout, requirements and quickstart.
+
+The rules live in `docs/`, one topic per file. They are not loaded here: read each one when the
+work reaches it, as the table says, and before calling that work done.
+
+| Document | Read it when |
+| --- | --- |
+| [docs/rules/agnostic.md](docs/rules/agnostic.md) | Writing anything that ships: code, defaults, docs or examples. Nothing may describe one machine, one person or one network, and only a thin, named part may depend on Arch or Hyprland |
+| [docs/rules/comments.md](docs/rules/comments.md) | Adding or changing a comment in code or configuration |
+| [docs/rules/git.md](docs/rules/git.md) | Before every commit and every push |
+| [docs/decisions.md](docs/decisions.md) | Before any design change: secrets, the bootstrap script, Ansible, layers |
