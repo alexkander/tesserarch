@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+limit=/usr/local/bin/battery-charge-limit
+
+usage() {
+  cat <<'HELP'
+usage: tess battery status   each battery's level, health and charge limit, and the power profile
+       tess battery limit    keep the charge limit again
+       tess battery full     charge to 100 % until the next boot
+       tess battery profile [power-saver|balanced|performance]
+
+The charge limit exists only where the battery's firmware lets Linux set it.
+HELP
+}
+
+supported() {
+  [[ -x $limit ]] && compgen -G '/sys/class/power_supply/BAT*/charge_control_end_threshold' >/dev/null
+}
+
+status() {
+  local bat found=0
+  for bat in /sys/class/power_supply/BAT*; do
+    [[ -e $bat/capacity ]] || continue
+    found=1
+    local full design health=""
+    full=$(cat "$bat/energy_full" 2>/dev/null || cat "$bat/charge_full" 2>/dev/null || echo "")
+    design=$(cat "$bat/energy_full_design" 2>/dev/null || cat "$bat/charge_full_design" 2>/dev/null || echo "")
+    [[ -n $full && -n $design && $design -gt 0 ]] && health=", health $((100 * full / design)) %"
+    printf '%s: %s %%, %s%s, %s cycles\n' "${bat##*/}" "$(<"$bat/capacity")" "$(<"$bat/status")" "$health" \
+      "$(cat "$bat/cycle_count" 2>/dev/null || echo "?")"
+  done
+  ((found)) || echo "No battery"
+  if supported; then "$limit" status | sed 's/^/limit /'; else echo "Charge limit: not settable on this machine"; fi
+  if command -v powerprofilesctl >/dev/null; then echo "Power profile: $(powerprofilesctl get)"; fi
+}
+
+case ${1:-status} in
+  status) status ;;
+  limit | full)
+    supported || { echo "tess battery: this machine's firmware does not let Linux limit the charge" >&2; exit 1; }
+    exec sudo -n "$limit" "$([[ $1 == limit ]] && echo apply || echo full)"
+    ;;
+  profile)
+    [[ -n ${2:-} ]] && exec powerprofilesctl set "$2"
+    exec powerprofilesctl get
+    ;;
+  -h | --help) usage ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

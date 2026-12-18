@@ -47,6 +47,13 @@ ShellRoot {
     compositor: compositor
   }
 
+  Battery {
+    id: battery
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 14 })
+    compositor: compositor
+  }
+
   Notifications {
     id: notifications
     theme: theme
@@ -186,6 +193,46 @@ ShellRoot {
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
               onClicked: network.toggle()
+            }
+          }
+
+          Item {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: battery.present
+            width: batteryRow.implicitWidth
+            height: batteryRow.implicitHeight
+
+            Row {
+              id: batteryRow
+              spacing: 4
+
+              Text {
+                id: batteryText
+                color: battery.low ? theme.red : battery.charging ? theme.accent : theme.foreground
+                font.family: "Font Awesome 7 Free"
+                font.weight: Font.Black
+                font.pixelSize: 12
+                text: battery.glyph()
+              }
+
+              Text {
+                visible: battery.plugged
+                anchors.verticalCenter: batteryText.verticalCenter
+                color: battery.charging ? theme.accent : theme.foreground
+                opacity: 0.7
+                font.family: "Font Awesome 7 Free"
+                font.weight: Font.Black
+                font.pixelSize: 9
+                text: "\uf0e7"
+              }
+            }
+
+            MouseArea {
+              anchors.fill: parent
+              anchors.margins: -4
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: battery.toggle()
             }
           }
 

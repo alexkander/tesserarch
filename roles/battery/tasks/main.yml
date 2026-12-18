@@ -1,0 +1,105 @@
+---
+- name: Check the charge thresholds are in range
+  ansible.builtin.assert:
+    that:
+      - battery_charge_start | int >= 0
+      - battery_charge_stop | int <= 100
+      - battery_charge_start | int < battery_charge_stop | int
+    fail_msg: battery_charge_start must be below battery_charge_stop, both within 0-100
+  tags: [battery]
+
+- name: Install UPower and the power profiles daemon, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [battery]
+  vars:
+    packages_pacman_wanted: "{{ battery_pacman }}"
+  tags: [battery]
+
+- name: Start the power profiles daemon at every boot
+  ansible.builtin.systemd_service:
+    name: power-profiles-daemon
+    enabled: true
+    state: started
+  become: true
+  tags: [battery]
+
+- name: Create the tess command directory
+  ansible.builtin.file:
+    path: "{{ battery_tess_dir }}"
+    state: directory
+    mode: "0755"
+  tags: [battery]
+
+- name: Install tess battery
+  ansible.builtin.copy:
+    src: battery
+    dest: "{{ battery_tess_dir }}/battery"
+    mode: "0755"
+  tags: [battery]
+
+- name: Find the batteries whose charge limit Linux can set
+  ansible.builtin.find:
+    paths: /sys/class/power_supply
+    patterns: "BAT*"
+    file_type: link
+  register: battery_supplies
+  tags: [battery]
+
+- name: Check which of them expose a stop threshold
+  ansible.builtin.stat:
+    path: "{{ item.path }}/charge_control_end_threshold"
+  loop: "{{ battery_supplies.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  register: battery_thresholds
+  tags: [battery]
+
+- name: Skip the charge limit unless a battery supports it
+  ansible.builtin.meta: end_role
+  when: battery_thresholds.results | selectattr('stat.exists') | list | length == 0
+  tags: [battery]
+
+# Root-owned, because udev runs it as root: a copy the user can write would let the user run code as root.
+- name: Install the charge limit command
+  ansible.builtin.template:
+    src: battery-charge-limit.j2
+    dest: /usr/local/bin/battery-charge-limit
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags: [battery]
+
+# On add only: a battery sends change on every status update; add covers every boot and swap.
+- name: Reapply the limit whenever a battery appears
+  ansible.builtin.copy:
+    dest: /etc/udev/rules.d/90-battery-charge-limit.rules
+    content: |
+      ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT*", RUN+="/usr/local/bin/battery-charge-limit apply %k"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  tags: [battery]
+
+- name: Let the user switch the limit from the panel without a password
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/battery-charge-limit
+    content: |
+      {{ ansible_facts.user_id }} ALL=(root) NOPASSWD: /usr/local/bin/battery-charge-limit apply, /usr/local/bin/battery-charge-limit full
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+  become: true
+  tags: [battery]
+
+- name: Apply the limit now
+  ansible.builtin.command: /usr/local/bin/battery-charge-limit apply
+  register: battery_apply
+  changed_when: "'changed:' in battery_apply.stdout"
+  become: true
+  tags: [battery]

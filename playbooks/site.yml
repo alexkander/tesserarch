@@ -35,6 +35,8 @@
       tags: [audio]
     - role: alexkander.tesserarch.network
       tags: [network]
+    - role: alexkander.tesserarch.battery
+      tags: [battery]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

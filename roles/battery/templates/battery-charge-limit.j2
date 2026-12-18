@@ -1,0 +1,62 @@
+#!/bin/bash
+set -euo pipefail
+
+START={{ battery_charge_start }}
+STOP={{ battery_charge_stop }}
+
+batteries() {
+  if [[ -n ${1:-} ]]; then
+    [[ $1 =~ ^BAT[0-9]+$ && -e /sys/class/power_supply/$1/charge_control_end_threshold ]] || { echo "no settable battery $1" >&2; exit 2; }
+    echo "/sys/class/power_supply/$1"
+  else
+    for bat in /sys/class/power_supply/BAT*; do
+      [[ -e $bat/charge_control_end_threshold ]] && echo "$bat"
+    done
+  fi
+}
+
+set_threshold() {
+  local file=$1 value=$2
+  [[ -e $file ]] || return 0
+  if [[ $(<"$file") != "$value" ]]; then
+    echo "$value" >"$file"
+    echo "changed: $file = $value"
+  fi
+}
+
+set_limits() {
+  local bat=$1 start=$2 stop=$3 current
+  current=$(cat "$bat/charge_control_start_threshold" 2>/dev/null || echo 0)
+  # Some drivers reject a start threshold that is not below the stop one, so start drops first.
+  if [[ $current -ge $stop ]]; then
+    set_threshold "$bat/charge_control_start_threshold" 0
+  fi
+  set_threshold "$bat/charge_control_end_threshold" "$stop"
+  set_threshold "$bat/charge_control_start_threshold" "$start"
+}
+
+case "${1:-status}" in
+  apply)
+    for bat in $(batteries "${2:-}"); do
+      set_limits "$bat" "$START" "$STOP"
+    done
+    ;;
+  full)
+    for bat in $(batteries "${2:-}"); do
+      set_limits "$bat" 0 100
+    done
+    echo "Charging to 100 % until the next boot, or until the limit is applied again."
+    ;;
+  status)
+    for bat in $(batteries); do
+      printf '%s: %s %%, %s, charges from %s %% to %s %%\n' \
+        "${bat##*/}" "$(<"$bat/capacity")" "$(<"$bat/status")" \
+        "$(cat "$bat/charge_control_start_threshold" 2>/dev/null || echo 0)" \
+        "$(<"$bat/charge_control_end_threshold")"
+    done
+    ;;
+  *)
+    echo "usage: ${0##*/} apply|full [BATn] | status" >&2
+    exit 2
+    ;;
+esac

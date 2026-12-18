@@ -1,0 +1,5 @@
+---
+battery_pacman: [upower, power-profiles-daemon]
+battery_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+battery_charge_start: 85
+battery_charge_stop: 90

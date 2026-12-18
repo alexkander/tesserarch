@@ -111,6 +111,7 @@ bind("XF86AudioPause", "Play or pause",            hl.dsp.exec_cmd("playerctl pl
 bind("XF86AudioPlay",  "Play or pause (play key)", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 bind("XF86AudioPrev",  "Previous track",           hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
 bind(mainMod .. " + CTRL + N", "Network", hl.dsp.exec_cmd("quickshell ipc call network toggle"))
+bind(mainMod .. " + CTRL + ALT + B", "Battery", hl.dsp.exec_cmd("quickshell ipc call battery toggle"))
 bind(mainMod .. " + CTRL + A", "Audio", hl.dsp.exec_cmd("quickshell ipc call audio toggle"))
 bind(mainMod .. " + SHIFT + ALT + COMMA", "Notification history", hl.dsp.exec_cmd("quickshell ipc call notifications toggle"))
 bind(mainMod .. " + CTRL + ALT + COMMA", "Toggle do not disturb", hl.dsp.exec_cmd("quickshell ipc call notifications toggleQuiet"))
