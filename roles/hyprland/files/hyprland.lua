@@ -100,6 +100,8 @@ bind(mainMod .. " + ESCAPE", "Exit Hyprland", hl.dsp.exec_cmd("command -v hyprsh
 bind(mainMod .. " + SPACE", "Launch apps", hl.dsp.exec_cmd("quickshell ipc call launcher toggle"))
 bind(mainMod .. " + ALT + SPACE", "Menu", hl.dsp.exec_cmd("quickshell ipc call menu toggle"))
 bind(mainMod .. " + K", "Keybindings", hl.dsp.exec_cmd("quickshell ipc call launcher keys"))
+bind(mainMod .. " + SHIFT + ALT + COMMA", "Notification history", hl.dsp.exec_cmd("quickshell ipc call notifications toggle"))
+bind(mainMod .. " + CTRL + ALT + COMMA", "Toggle do not disturb", hl.dsp.exec_cmd("quickshell ipc call notifications toggleQuiet"))
 bind(mainMod .. " + CTRL + SPACE", "Next wallpaper", hl.dsp.exec_cmd("quickshell ipc call wallpaper next"))
 bind(mainMod .. " + C", "Copy", inAppOrTerminal(sendKeys("CTRL", "C"), sendKeys("CTRL SHIFT", "C")))
 bind(mainMod .. " + V", "Paste", inAppOrTerminal(sendKeys("CTRL", "V"), sendKeys("CTRL SHIFT", "V")))

@@ -26,6 +26,13 @@ ShellRoot {
     compositor: compositor
   }
 
+  Notifications {
+    id: notifications
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
+    compositor: compositor
+  }
+
   Menu {
     theme: theme
     font: Qt.font({ family: "Liberation Mono", pixelSize: 15 })
@@ -134,15 +141,39 @@ ShellRoot {
           }
         }
 
-        Text {
+        Row {
           anchors {
             right: parent.right
             rightMargin: 12
             verticalCenter: parent.verticalCenter
           }
-          color: theme.foreground
-          font: root.barFont
-          text: Qt.formatDateTime(clock.date, "ddd dd MMM HH:mm")
+          spacing: 14
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: notifications.unread > 0 ? theme.accent : theme.foreground
+            opacity: bellMouse.containsMouse || notifications.open || notifications.unread > 0 ? 1 : 0.85
+            font.family: "Font Awesome 7 Free"
+            font.weight: Font.Black
+            font.pixelSize: 12
+            text: (notifications.quiet ? "\uf1f6" : "\uf0f3") + (notifications.unread > 0 ? " " + notifications.unread : "")
+
+            MouseArea {
+              id: bellMouse
+              anchors.fill: parent
+              anchors.margins: -4
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: notifications.toggle()
+            }
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: theme.foreground
+            font: root.barFont
+            text: Qt.formatDateTime(clock.date, "ddd dd MMM HH:mm")
+          }
         }
       }
     }
