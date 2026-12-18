@@ -427,14 +427,18 @@ Scope {
           }
           spacing: 12
 
+          Label {
+            Layout.fillWidth: true
+            font.bold: true
+            text: "Notifications"
+          }
+
           RowLayout {
             Layout.fillWidth: true
             spacing: 12
 
-            Label {
+            Item {
               Layout.fillWidth: true
-              font.bold: true
-              text: "Notifications"
             }
 
             Label {
