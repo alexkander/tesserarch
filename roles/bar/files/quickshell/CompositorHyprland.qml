@@ -38,7 +38,7 @@ QtObject {
         const found = []
         const seen = {}
         for (const bind of JSON.parse(text)) {
-          if (!bind.description || seen[bind.description]) continue
+          if (!bind.description || bind.key.startsWith("XF86") || seen[bind.description]) continue
           seen[bind.description] = true
           const names = backend.modifiers.filter(([bit]) => bind.modmask & bit).map(([, name]) => name)
           found.push({ description: bind.description, keys: [...names, bind.key.length === 1 ? bind.key.toUpperCase() : bind.key].join(" + ") })
