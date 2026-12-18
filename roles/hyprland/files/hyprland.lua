@@ -56,11 +56,15 @@ hl.gesture({
 
 local mainMod = "SUPER"
 
+-- The bar's keybindings list runs a binding through hyprctl dispatch, which reads this global.
+tesserarch_bindings = {}
+
 local function bind(keys, description, dispatcher, opts)
     keys = settings.bindings[description] or keys
     if keys == "" then return end
     opts = opts or {}
     opts.description = description
+    tesserarch_bindings[description] = dispatcher
     return hl.bind(keys, dispatcher, opts)
 end
 
@@ -93,6 +97,9 @@ end
 bind(mainMod .. " + RETURN", "Terminal", hl.dsp.exec_cmd(terminal))
 bind(mainMod .. " + W", "Close window", hl.dsp.window.close())
 bind(mainMod .. " + ESCAPE", "Exit Hyprland", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
+bind(mainMod .. " + SPACE", "Launch apps", hl.dsp.exec_cmd("quickshell ipc call launcher toggle"))
+bind(mainMod .. " + ALT + SPACE", "Menu", hl.dsp.exec_cmd("quickshell ipc call menu toggle"))
+bind(mainMod .. " + K", "Keybindings", hl.dsp.exec_cmd("quickshell ipc call launcher keys"))
 bind(mainMod .. " + CTRL + SPACE", "Next wallpaper", hl.dsp.exec_cmd("quickshell ipc call wallpaper next"))
 bind(mainMod .. " + C", "Copy", inAppOrTerminal(sendKeys("CTRL", "C"), sendKeys("CTRL SHIFT", "C")))
 bind(mainMod .. " + V", "Paste", inAppOrTerminal(sendKeys("CTRL", "V"), sendKeys("CTRL SHIFT", "V")))

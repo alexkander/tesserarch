@@ -1,3 +1,3 @@
 ---
-bar_pacman: [quickshell]
+bar_pacman: [quickshell, otf-font-awesome]
 bar_config_dir: "{{ ansible_facts.env.HOME }}/.config/quickshell"

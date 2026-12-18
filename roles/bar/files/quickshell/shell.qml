@@ -19,6 +19,20 @@ ShellRoot {
     theme: theme
   }
 
+  Launcher {
+    id: launcher
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 14 })
+    compositor: compositor
+  }
+
+  Menu {
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 15 })
+    compositor: compositor
+    launcher: launcher
+  }
+
   SystemClock {
     id: clock
     precision: SystemClock.Minutes
@@ -65,6 +79,29 @@ ShellRoot {
             verticalCenter: parent.verticalCenter
           }
           spacing: 4
+
+          Item {
+            width: 26
+            height: 19
+
+            Image {
+              anchors.centerIn: parent
+              width: 20
+              height: 20
+              sourceSize.width: 40
+              sourceSize.height: 40
+              source: Qt.resolvedUrl("Logo.svg")
+              opacity: appsButton.containsMouse || launcher.open ? 1 : 0.85
+            }
+
+            MouseArea {
+              id: appsButton
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: launcher.open ? launcher.open = false : launcher.show("")
+            }
+          }
 
           Repeater {
             model: root.workspaceCount

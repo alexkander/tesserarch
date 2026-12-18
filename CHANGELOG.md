@@ -18,3 +18,5 @@ layer pins a version, and a major version tells it the release needs something f
 - The Catppuccin theme, dark or light, from one palette a layer can change.
 - A bar on every screen, drawn by Quickshell: the workspaces and the clock.
 - Wallpapers, drawn by Quickshell with a fade, and a key for the next one.
+- An app launcher that also lists and runs every keybinding, a menu with the system's actions, and
+  the logo in the bar to open the launcher.

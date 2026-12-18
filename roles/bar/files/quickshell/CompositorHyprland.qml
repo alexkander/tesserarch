@@ -1,13 +1,50 @@
 import QtQuick
 import Quickshell.Hyprland
+import Quickshell.Io
 
 QtObject {
+  id: backend
+
   readonly property int focusedWorkspace: Hyprland.focusedWorkspace?.id ?? 0
   readonly property var occupiedWorkspaces: Hyprland.workspaces.values
     .filter(workspace => workspace.toplevels.values.length > 0)
     .map(workspace => workspace.id)
+  readonly property string focusedScreen: Hyprland.focusedMonitor?.name ?? ""
+  property var bindings: []
+
+  readonly property var modifiers: [[64, "SUPER"], [4, "CTRL"], [1, "SHIFT"], [8, "ALT"]]
 
   function focusWorkspace(number) {
-    Hyprland.dispatch(Hyprland.usingLua ? `hl.dsp.focus({ workspace = ${number} })` : `workspace ${number}`)
+    Hyprland.dispatch(`hl.dsp.focus({ workspace = ${number} })`)
+  }
+
+  function refreshBindings() {
+    bindingsReader.running = true
+  }
+
+  function runBinding(description) {
+    Hyprland.dispatch(`tesserarch_bindings[${JSON.stringify(description)}]`)
+  }
+
+  function exit() {
+    Hyprland.dispatch("hl.dsp.exit()")
+  }
+
+  property Process bindingsReader: Process {
+    running: true
+    command: ["hyprctl", "binds", "-j"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const found = []
+        const seen = {}
+        for (const bind of JSON.parse(text)) {
+          if (!bind.description || seen[bind.description]) continue
+          seen[bind.description] = true
+          const names = backend.modifiers.filter(([bit]) => bind.modmask & bit).map(([, name]) => name)
+          found.push({ description: bind.description, keys: [...names, bind.key.length === 1 ? bind.key.toUpperCase() : bind.key].join(" + ") })
+        }
+        backend.bindings = found
+      }
+    }
   }
 }

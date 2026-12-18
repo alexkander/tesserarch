@@ -4,8 +4,9 @@ Every panel, menu or picker on the desktop, in Quickshell or anything else, must
 without the mouse:
 
 - its shortcut opens it with the focus already on the first useful item;
-- the arrows (and `j`/`k`) move between the items, `Enter` acts on the selected one and `Esc`
-  closes it;
+- the arrows (and `j`/`k`, or `Tab` and `Shift + Tab` where a search field takes the letters) move
+  between the items, `Enter` acts on the selected one and `Esc` closes it;
+- a click outside it closes it, as `Esc` does;
 - the selected item is visibly marked, apart from any "active" or "connected" state.
 
 The mouse keeps working too, and hovering moves the same selection. Check a new panel from the
