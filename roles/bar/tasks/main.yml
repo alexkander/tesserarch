@@ -1,0 +1,24 @@
+---
+- name: Install Quickshell, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [bar]
+  vars:
+    packages_pacman_wanted: "{{ bar_pacman }}"
+  tags: [bar]
+
+- name: Create Quickshell's configuration directory
+  ansible.builtin.file:
+    path: "{{ bar_config_dir }}"
+    state: directory
+    mode: "0755"
+  tags: [bar]
+
+- name: Copy the bar
+  ansible.builtin.copy:
+    src: quickshell/
+    dest: "{{ bar_config_dir }}/"
+    mode: "0644"
+  tags: [bar]

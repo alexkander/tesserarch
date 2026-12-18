@@ -16,3 +16,4 @@ layer pins a version, and a major version tells it the release needs something f
 - Boot and login: Plymouth's splash with tesserarch's logo, which also asks for the disk's passphrase, and ReGreet's login
   screen through greetd, with autologin as an option.
 - The Catppuccin theme, dark or light, from one palette a layer can change.
+- A bar on every screen, drawn by Quickshell: the workspaces and the clock.

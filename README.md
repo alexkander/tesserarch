@@ -42,6 +42,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Drivers | found by the bootstrap from the PCI graphics controllers and the CPU, nothing to choose: firmware (`linux-firmware`, `sof-firmware`), the CPU's microcode, Mesa's Vulkan and video drivers for Intel or AMD, and for an NVIDIA GPU from Turing on the open driver (`nvidia-open`, or `nvidia-open-dkms` with the headers when another kernel is installed) with its video decoding. On a laptop where NVIDIA is not the only GPU, the integrated one keeps driving the desktop | — |
 | Boot and login | Plymouth's splash with tesserarch's logo, which also asks for the disk's passphrase; then ReGreet's login screen (greetd); autologin optional (see below) | — |
 | Compositor | Hyprland, configured in Lua, started by the login screen | — |
+| Bar | at the bottom of every screen: the five workspaces, the focused one marked and the empty ones dimmed, and the date and time | a click on a workspace goes to it |
 | Terminal | Alacritty, slightly translucent | `SUPER + RETURN` |
 | Windows | tiled, `SUPER + T` floats one, `SUPER + W` closes it, `SUPER + ESCAPE` leaves Hyprland | arrows with `SUPER` move the focus |
 | Workspaces | five, and a scratchpad | `SUPER + 1`…`5`; `SUPER + SHIFT + 1`…`5` moves the window; `SUPER + S` the scratchpad |
@@ -65,6 +66,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Boot splash | [Plymouth](https://gitlab.freedesktop.org/plymouth/plymouth), with its own `tesserarch` theme | `boot_splash` | the logo on its night colour and the passphrase field; `bgrt` shows the firmware's logo instead |
 | Login screen | [greetd](https://git.sr.ht/~kennylevinsen/greetd) and [ReGreet](https://github.com/rharish101/ReGreet), drawn in [cage](https://github.com/cage-kiosk/cage) | `greeter` | cage is a one-window compositor for ReGreet; autologin is optional |
 | Compositor and windows | [Hyprland](https://hypr.land), configured in Lua | `hyprland` | windows, workspaces, groups, scratchpad, keybindings, copy and paste; a layer overrides its settings |
+| Bar | [Quickshell](https://quickshell.org) | `bar` | drawn in QML; it reaches the compositor only through `Compositor.qml`, so another compositor needs one backend file |
 | Desktop portal | [xdg-desktop-portal-hyprland](https://github.com/hyprwm/xdg-desktop-portal-hyprland) | `hyprland` | what apps use to share the screen and open the system's dialogs |
 
 ### Terminal and console
@@ -80,7 +82,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 
 | Piece | Program | Role | Notes |
 | --- | --- | --- | --- |
-| Theme | [Catppuccin](https://catppuccin.com) Mocha (dark) or Latte (light) | `theme` | one palette for Hyprland's borders and tabs and Alacritty's colours; a layer picks one or changes single colours |
+| Theme | [Catppuccin](https://catppuccin.com) Mocha (dark) or Latte (light) | `theme` | one palette for Hyprland's borders and tabs, the bar and Alacritty's colours; a layer picks one or changes single colours |
 | Apps' dark mode | gsettings ([GLib](https://gitlab.gnome.org/GNOME/glib)) and [dconf](https://gitlab.gnome.org/GNOME/dconf) | `theme` | GTK 3 and 4 and GNOME apps follow the theme's mode |
 
 ### System
@@ -101,7 +103,7 @@ The `hardware` role installs, from what it finds:
 - NVIDIA graphics: [`nvidia-open`](https://github.com/NVIDIA/open-gpu-kernel-modules) (`nvidia-open-dkms` and the headers when another kernel is installed),
   [`nvidia-utils`](https://www.nvidia.com/en-us/drivers/unix/), [`libva-nvidia-driver`](https://github.com/elFarto/nvidia-vaapi-driver) and their environment variables.
 
-Not there yet: a bar, an app launcher, notifications, wallpapers, a lock screen, screenshots, and the
+Not there yet: an app launcher, notifications, wallpapers, a lock screen, screenshots, and the
 network, audio and Bluetooth panels.
 
 ## Restore points
@@ -183,6 +185,7 @@ each under its own licence, and only writes their configuration.
 | --- | --- |
 | Limine | BSD-2-Clause |
 | mkinitcpio, snapper | GPL-2.0-only |
+| Quickshell | LGPL-3.0-only |
 | cryptsetup, Plymouth, pacman | GPL-2.0-or-later |
 | systemd | LGPL-2.1-or-later, GPL-2.0-or-later |
 | greetd | GPL-3.0-only |

@@ -9,6 +9,7 @@ local terminal    = "alacritty"
 
 hl.on("hyprland.start", function ()
   hl.exec_cmd("$HOME/.config/hypr/scripts/vm-modeset-fix")
+  hl.exec_cmd("quickshell")
 end)
 
 -- The login screen starts Hyprland without a login shell, so ~/.bash_profile never sets these.

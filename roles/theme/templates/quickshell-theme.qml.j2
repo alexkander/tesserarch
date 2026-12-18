@@ -1,0 +1,11 @@
+import QtQuick
+
+QtObject {
+  readonly property color background: "{{ theme_palette.background }}"
+  readonly property color barBackground: "#e6{{ theme_palette.background | regex_replace('^#', '') }}"
+  readonly property color lighterBackground: "{{ theme_palette.lighter_background }}"
+  readonly property color foreground: "{{ theme_palette.foreground }}"
+  readonly property color accent: "{{ theme_palette.accent }}"
+  readonly property color red: "{{ theme_palette.red }}"
+  readonly property color yellow: "{{ theme_palette.yellow }}"
+}
