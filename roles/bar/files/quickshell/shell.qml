@@ -185,6 +185,13 @@ ShellRoot {
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
+            color: theme.foreground
+            font: root.barFont
+            text: Qt.formatDateTime(clock.date, "ddd dd MMM HH:mm")
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
             color: notifications.unread > 0 ? theme.accent : theme.foreground
             opacity: bellMouse.containsMouse || notifications.open || notifications.unread > 0 ? 1 : 0.85
             font.family: "Font Awesome 7 Free"
@@ -200,13 +207,6 @@ ShellRoot {
               cursorShape: Qt.PointingHandCursor
               onClicked: notifications.toggle()
             }
-          }
-
-          Text {
-            anchors.verticalCenter: parent.verticalCenter
-            color: theme.foreground
-            font: root.barFont
-            text: Qt.formatDateTime(clock.date, "ddd dd MMM HH:mm")
           }
         }
       }
