@@ -29,10 +29,10 @@
       tags: [greeter]
     - role: alexkander.tesserarch.theme
       tags: [theme]
-    - role: alexkander.tesserarch.bar
-      tags: [bar]
     - role: alexkander.tesserarch.wallpapers
       tags: [wallpapers]
+    - role: alexkander.tesserarch.bar
+      tags: [bar]
   post_tasks:
     - name: Close the snapshot pair of this run
       ansible.builtin.include_role:

@@ -21,7 +21,7 @@ Scope {
     if (!files.length) return
     const current = files.indexOf(path)
     const pick = next ? files[(current + 1) % files.length]
-      : current >= 0 ? path : files[Math.floor(Math.random() * files.length)]
+      : current >= 0 ? path : files[0]
     if (pick === path) return
     path = pick
     Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$1/wallpaper"', "sh", stateDir, pick])

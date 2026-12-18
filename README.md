@@ -43,7 +43,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Boot and login | Plymouth's splash with tesserarch's logo, which also asks for the disk's passphrase; then ReGreet's login screen (greetd); autologin optional (see below) | — |
 | Compositor | Hyprland, configured in Lua, started by the login screen | — |
 | Bar | at the bottom of every screen: the five workspaces, the focused one marked and the empty ones dimmed, and the date and time | a click on a workspace goes to it |
-| Wallpaper | random the first time, then the last one chosen; stylised versions of the author's photos (CC BY 4.0), drawn by Quickshell with a fade between them | `SUPER + CTRL + SPACE` for the next one |
+| Wallpaper | the first one, an eclipse over a castle, until another is chosen, then the last one chosen; stylised versions of the author's photos (CC BY 4.0), drawn by Quickshell with a fade between them | `SUPER + CTRL + SPACE` for the next one |
 | Terminal | Alacritty, slightly translucent | `SUPER + RETURN` |
 | Windows | tiled, `SUPER + T` floats one, `SUPER + W` closes it, `SUPER + ESCAPE` leaves Hyprland | arrows with `SUPER` move the focus |
 | Workspaces | five, and a scratchpad | `SUPER + 1`…`5`; `SUPER + SHIFT + 1`…`5` moves the window; `SUPER + S` the scratchpad |
