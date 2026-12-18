@@ -1,0 +1,32 @@
+---
+- name: Install NetworkManager, and the QR code and speed test tools of the network panel, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [network]
+  vars:
+    packages_pacman_wanted: "{{ network_pacman }}"
+  tags: [network]
+
+- name: Start NetworkManager now and at every boot
+  ansible.builtin.systemd_service:
+    name: NetworkManager.service
+    enabled: true
+    state: started
+  become: true
+  tags: [network]
+
+- name: Create the directory of tess network
+  ansible.builtin.file:
+    path: "{{ network_tess_dir }}"
+    state: directory
+    mode: "0755"
+  tags: [network]
+
+- name: Install tess network
+  ansible.builtin.copy:
+    src: network
+    dest: "{{ network_tess_dir }}/network"
+    mode: "0755"
+  tags: [network]

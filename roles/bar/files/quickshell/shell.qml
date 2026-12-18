@@ -40,6 +40,13 @@ ShellRoot {
     compositor: compositor
   }
 
+  Network {
+    id: network
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 14 })
+    compositor: compositor
+  }
+
   Notifications {
     id: notifications
     theme: theme
@@ -162,6 +169,25 @@ ShellRoot {
             verticalCenter: parent.verticalCenter
           }
           spacing: 14
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: theme.foreground
+            opacity: networkMouse.containsMouse || network.open ? 1 : 0.85
+            font.family: "Font Awesome 7 Free"
+            font.weight: Font.Black
+            font.pixelSize: 12
+            text: "\uf1eb"
+
+            MouseArea {
+              id: networkMouse
+              anchors.fill: parent
+              anchors.margins: -4
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: network.toggle()
+            }
+          }
 
           Text {
             anchors.verticalCenter: parent.verticalCenter

@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+declare -A dns_servers=(
+  [Cloudflare]="1.1.1.1 1.0.0.1"
+  [Google]="8.8.8.8 8.8.4.4"
+)
+
+json_string() {
+  local s=${1//\\/\\\\}
+  s=${s//\"/\\\"}
+  printf '"%s"' "$s"
+}
+
+wifi_device() {
+  nmcli -t -f DEVICE,TYPE device | awk -F: '$2 == "wifi" { print $1; exit }'
+}
+
+default_device() {
+  ip route show default 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }'
+}
+
+dns_provider() {
+  local uuid servers
+  uuid=$(nmcli -g GENERAL.CON-UUID device show "$1" 2>/dev/null | head -n 1)
+  [[ -n $uuid && $uuid != "--" ]] || { echo DHCP; return; }
+  servers=$(nmcli -g ipv4.dns connection show uuid "$uuid" | tr ',' ' ')
+  if [[ -z $servers ]]; then echo DHCP
+  elif [[ $servers == "${dns_servers[Cloudflare]}" ]]; then echo Cloudflare
+  elif [[ $servers == "${dns_servers[Google]}" ]]; then echo Google
+  else echo "Custom"
+  fi
+}
+
+status() {
+  local iface wifi kind="none" ssid="" signal=0 ip="" gateway="" rx=0 tx=0 radio provider=DHCP
+  wifi=$(wifi_device)
+  radio=$(nmcli radio wifi)
+  iface=$(default_device)
+  if [[ -n $iface ]]; then
+    if [[ $iface == "$wifi" ]]; then
+      kind=wifi
+      IFS=: read -r signal ssid < <(nmcli -t -f IN-USE,SIGNAL,SSID device wifi list ifname "$iface" --rescan no | awk -F: '$1 == "*" { sub(/^\*:/, ""); print; exit }') || true
+    else
+      kind=ethernet
+    fi
+    ip=$(ip -4 -o addr show dev "$iface" | awk '{ print $4; exit }')
+    gateway=$(ip route show default dev "$iface" | awk '{ print $3; exit }')
+    rx=$(< "/sys/class/net/$iface/statistics/rx_bytes")
+    tx=$(< "/sys/class/net/$iface/statistics/tx_bytes")
+    provider=$(dns_provider "$iface")
+  fi
+  printf '{"kind":"%s","iface":%s,"ssid":%s,"signal":%d,"ip":%s,"gateway":%s,"rx":%s,"tx":%s,"wifi":%s,"hasWifi":%s,"dns":"%s"}\n' \
+    "$kind" "$(json_string "$iface")" "$(json_string "$ssid")" "${signal:-0}" "$(json_string "${ip%/*}")" \
+    "$(json_string "$gateway")" "$rx" "$tx" "$([[ $radio == enabled ]] && echo true || echo false)" \
+    "$([[ -n $wifi ]] && echo true || echo false)" "$provider"
+}
+
+networks() {
+  local rescan=${1:-no} known
+  known=$(nmcli -t -f NAME,TYPE connection show | awk -F: '$2 == "802-11-wireless" { print $1 }')
+  nmcli -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan "$rescan" \
+    | awk -F: -v known="$known" '
+      BEGIN { n = split(known, k, "\n"); for (i = 1; i <= n; i++) saved[k[i]] = 1 }
+      {
+        inuse = $1; signal = $2; security = $3
+        ssid = substr($0, length(inuse) + length(signal) + length(security) + 4)
+        gsub(/\\:/, ":", ssid)
+        if (ssid == "" || ssid in seen) next
+        seen[ssid] = 1
+        printf "%s\t%s\t%s\t%s\t%s\n", (inuse == "*"), signal, (security != "" && security != "--"), (ssid in saved), ssid
+      }'
+}
+
+ping_stats() {
+  ping -n -q -c 4 -i 0.2 -W 1 1.1.1.1 2>/dev/null \
+    | awk -F'[ /%,]+' '/packet loss/ { for (i = 1; i <= NF; i++) if ($i == "packet") loss = $(i - 1) } /^rtt/ { avg = $8 } END { printf "%s\t%s\n", (avg == "" ? -1 : avg), (loss == "" ? 100 : loss) }'
+}
+
+connect() {
+  local ssid=$1 password=""
+  if nmcli -t -f NAME connection show | grep -Fxq -- "$ssid"; then
+    nmcli connection up id "$ssid" >/dev/null
+  else
+    IFS= read -r password || true
+    if [[ -n $password ]]; then
+      nmcli device wifi connect "$ssid" password "$password" >/dev/null
+    else
+      nmcli device wifi connect "$ssid" >/dev/null
+    fi
+  fi
+}
+
+set_dns() {
+  local provider=$1 servers=${2:-} uuid
+  [[ $provider == Custom ]] || servers=${dns_servers[$provider]:-}
+  [[ $provider == DHCP || -n $servers ]] || { echo "No DNS servers given" >&2; exit 1; }
+  while IFS=: read -r uuid type; do
+    [[ $type == 802-11-wireless || $type == 802-3-ethernet ]] || continue
+    nmcli connection modify uuid "$uuid" ipv4.ignore-auto-dns "$([[ $provider == DHCP ]] && echo no || echo yes)" ipv4.dns "${servers// /,}"
+  done < <(nmcli -t -f UUID,TYPE connection show)
+  uuid=$(nmcli -g GENERAL.CON-UUID device show "$(default_device)" 2>/dev/null | head -n 1)
+  [[ -z $uuid || $uuid == "--" ]] || nmcli device reapply "$(default_device)" >/dev/null
+}
+
+qr() {
+  local iface uuid ssid key password security=WPA file
+  iface=$(wifi_device)
+  uuid=$(nmcli -g GENERAL.CON-UUID device show "$iface" | head -n 1)
+  [[ -n $uuid && $uuid != "--" ]] || { echo "No Wi-Fi connection" >&2; exit 1; }
+  ssid=$(nmcli -g 802-11-wireless.ssid connection show uuid "$uuid")
+  key=$(nmcli -g 802-11-wireless-security.key-mgmt connection show uuid "$uuid")
+  password=$(nmcli --show-secrets -g 802-11-wireless-security.psk connection show uuid "$uuid")
+  [[ -n $key ]] || security=nopass
+  file="${XDG_RUNTIME_DIR:-/tmp}/network-qr.png"
+  qrencode -s 8 -m 2 -o "$file" "WIFI:T:$security;S:$ssid;P:$password;;"
+  echo "$file"
+}
+
+speedtest() {
+  speedtest-cli --secure --json | python3 -c 'import json, sys; r = json.load(sys.stdin); print(f"{r[\"download\"] / 1e6:.1f}\t{r[\"upload\"] / 1e6:.1f}\t{r[\"ping\"]:.0f}")'
+}
+
+usage() {
+  cat <<'HELP'
+usage: tess network VERB
+
+The network panel's helper, through NetworkManager; each verb also works from a terminal.
+
+  status                  the connection in use, as JSON
+  networks [yes]          the Wi-Fi networks in reach; yes rescans first
+  ping                    the average round trip to 1.1.1.1 and the packet loss
+  connect SSID            join a network; a new secured one reads its password from stdin
+  disconnect              leave the Wi-Fi network
+  forget SSID             delete a saved network
+  radio on|off            turn the Wi-Fi on or off
+  dns PROVIDER [SERVERS]  DHCP, Cloudflare, Google or Custom with its servers, on every connection
+  qr                      write a QR code that joins the current Wi-Fi, and print its path
+  speedtest               download and upload in Mbps, and the ping
+HELP
+}
+
+case "${1:-}" in
+  status) status ;;
+  networks) networks "${2:-no}" ;;
+  ping) ping_stats ;;
+  connect) connect "$2" ;;
+  disconnect) nmcli device disconnect "$(wifi_device)" >/dev/null ;;
+  forget) nmcli connection delete id "$2" >/dev/null ;;
+  radio) nmcli radio wifi "$2" ;;
+  dns) set_dns "$2" "${3:-}" ;;
+  qr) qr ;;
+  speedtest) speedtest ;;
+  -h|--help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

@@ -24,3 +24,4 @@ layer pins a version, and a major version tells it the release needs something f
 - Sound through PipeWire, the media and brightness keys, and an indicator of the level they set.
 - An audio panel, and sound that moves to a screen's speakers while one is plugged in.
 - `tess`, the command each role adds its own subcommands to.
+- A network panel, through NetworkManager.

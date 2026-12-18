@@ -33,6 +33,8 @@
       tags: [wallpapers]
     - role: alexkander.tesserarch.audio
       tags: [audio]
+    - role: alexkander.tesserarch.network
+      tags: [network]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:
