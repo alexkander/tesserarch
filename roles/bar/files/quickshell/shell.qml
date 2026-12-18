@@ -61,6 +61,18 @@ ShellRoot {
     compositor: compositor
   }
 
+  Clocks {
+    id: clocks
+  }
+
+  Calendar {
+    id: calendar
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
+    clocks: clocks
+    compositor: compositor
+  }
+
   Notifications {
     id: notifications
     theme: theme
@@ -284,9 +296,31 @@ ShellRoot {
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
+            visible: !!clocks.pinned
+            color: theme.foreground
+            font: root.barFont
+            text: clocks.pinned ? clocks.pinned.label + " " + Qt.formatDateTime(clocks.wallTime(clocks.pinned, clock.date), "HH:mm") : ""
+
+            MouseArea {
+              anchors.fill: parent
+              anchors.margins: -4
+              cursorShape: Qt.PointingHandCursor
+              onClicked: calendar.toggle()
+            }
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
             color: theme.foreground
             font: root.barFont
             text: Qt.formatDateTime(clock.date, "ddd dd MMM HH:mm")
+
+            MouseArea {
+              anchors.fill: parent
+              anchors.margins: -4
+              cursorShape: Qt.PointingHandCursor
+              onClicked: calendar.toggle()
+            }
           }
 
           Text {

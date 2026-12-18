@@ -1,0 +1,40 @@
+---
+- name: Install the clipboard tool the calendar copies a date with, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [calendar]
+  vars:
+    packages_pacman_wanted: "{{ calendar_pacman }}"
+  tags: [calendar]
+
+- name: Create the directories of tess clock and of this machine's settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ calendar_tess_dir }}", "{{ calendar_settings_dir }}"]
+  tags: [calendar]
+
+- name: Install tess clock
+  ansible.builtin.copy:
+    src: clock
+    dest: "{{ calendar_tess_dir }}/clock"
+    mode: "0755"
+  tags: [calendar]
+
+- name: Start this machine's clocks with the zones a layer suggests, unless it has its own
+  ansible.builtin.copy:
+    dest: "{{ calendar_settings_dir }}/clocks.json"
+    content: "{{ {'zones': calendar_clock_entries | from_json, 'pinned': calendar_clock_pinned or none} | to_nice_json(indent=2) }}\n"
+    force: false
+    mode: "0644"
+  vars:
+    calendar_clock_entries: >-
+      [{% for entry in calendar_clock_zones %}
+      {"zone": {{ entry.zone | to_json }},
+       "label": {{ entry.label | default(entry.zone.split('/') | last | replace('_', ' ')) | to_json }}}{{ '' if loop.last else ',' }}
+      {% endfor %}]
+  when: calendar_clock_zones | length > 0
+  tags: [calendar]

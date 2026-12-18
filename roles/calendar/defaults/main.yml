@@ -1,0 +1,6 @@
+---
+calendar_pacman: [wl-clipboard]
+calendar_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+calendar_settings_dir: "{{ ansible_facts.env.HOME }}/.config/tesserarch"
+calendar_clock_zones: []
+calendar_clock_pinned: ""

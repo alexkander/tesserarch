@@ -39,6 +39,8 @@
       tags: [battery]
     - role: alexkander.tesserarch.bluetooth
       tags: [bluetooth]
+    - role: alexkander.tesserarch.calendar
+      tags: [calendar]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

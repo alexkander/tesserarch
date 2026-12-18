@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tesserarch/clocks.json"
+SCHEDULE_HOURS = 48
+SCHEDULE_STEP = timedelta(minutes=15)
+SUMMARY = "Clocks for other time zones, in the calendar panel and one of them in the bar."
+DETAILS = """\
+    tess clock [list] [--json]           the added zones, their time, and which is pinned
+    tess clock add <zone> [--label TEXT] add a zone: Asia/Tokyo, or part of a name: tokyo
+    tess clock remove <zone|label>       remove a zone
+    tess clock pin <zone|label>          show this zone in the bar
+    tess clock unpin                     show no other zone in the bar
+    tess clock zones [TEXT]              the time zone names, or those containing TEXT
+
+The zones are kept on this machine in ~/.config/tesserarch/clocks.json.
+"""
+
+
+class Failure(Exception):
+    pass
+
+
+def load():
+    try:
+        data = json.loads(CONFIG.read_text())
+    except (OSError, ValueError):
+        return {"zones": [], "pinned": None}
+    zones = [z for z in data.get("zones", []) if isinstance(z, dict) and z.get("zone")]
+    pinned = data.get("pinned")
+    if pinned not in [z["zone"] for z in zones]:
+        pinned = None
+    return {"zones": zones, "pinned": pinned}
+
+
+def save(data):
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    temporary = CONFIG.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, indent=2) + "\n")
+    temporary.replace(CONFIG)
+    subprocess.run(["quickshell", "ipc", "call", "clocks", "reload"], capture_output=True)
+
+
+def resolve_zone(text):
+    try:
+        ZoneInfo(text)
+        return text
+    except (ZoneInfoNotFoundError, ValueError):
+        pass
+    wanted = text.lower().replace(" ", "_")
+    matches = sorted(z for z in available_timezones() if wanted in z.lower() and "/" in z)
+    exact = [z for z in matches if z.lower().rsplit("/", 1)[-1] == wanted]
+    if len(exact) == 1:
+        return exact[0]
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        raise Failure(f"no time zone matches {text!r}; see: tess clock zones")
+    raise Failure(f"{text!r} matches several zones: {', '.join(matches[:8])}{' …' if len(matches) > 8 else ''}")
+
+
+def find(data, text):
+    for entry in data["zones"]:
+        if text in (entry["zone"], entry["label"]) or text.lower() == entry["label"].lower():
+            return entry
+    zone = resolve_zone(text)
+    for entry in data["zones"]:
+        if entry["zone"] == zone:
+            return entry
+    raise Failure(f"{zone} is not added; add it with: tess clock add {zone}")
+
+
+def offset_minutes(zone, moment):
+    return int(moment.astimezone(ZoneInfo(zone)).utcoffset().total_seconds() // 60)
+
+
+def schedule(zone, now):
+    changes = [{"from": 0, "offset": offset_minutes(zone, now)}]
+    moment = now
+    for _ in range(int(timedelta(hours=SCHEDULE_HOURS) / SCHEDULE_STEP)):
+        moment += SCHEDULE_STEP
+        offset = offset_minutes(zone, moment)
+        if offset != changes[-1]["offset"]:
+            changes.append({"from": int(moment.timestamp() * 1000), "offset": offset})
+    return changes
+
+
+def describe(entry, pinned, now):
+    zone = entry["zone"]
+    return {
+        "zone": zone,
+        "label": entry["label"],
+        "city": zone.rsplit("/", 1)[-1].replace("_", " "),
+        "pinned": zone == pinned,
+        "offsets": schedule(zone, now),
+    }
+
+
+def show_list(as_json):
+    data = load()
+    now = datetime.now(timezone.utc)
+    entries = [describe(entry, data["pinned"], now) for entry in data["zones"]]
+    if as_json:
+        print(json.dumps(entries))
+        return
+    if not entries:
+        print("No other time zones. Add one with: tess clock add <zone>")
+        return
+    width = max(len(e["label"]) for e in entries)
+    for entry in entries:
+        local = now.astimezone(ZoneInfo(entry["zone"]))
+        mark = "  pinned in the bar" if entry["pinned"] else ""
+        print(f"{entry['label']:<{width}}  {local:%a %d %b %H:%M}  {entry['zone']}{mark}")
+
+
+def add(text, label):
+    zone = resolve_zone(text)
+    data = load()
+    label = label or zone.rsplit("/", 1)[-1].replace("_", " ")
+    for entry in data["zones"]:
+        if entry["zone"] == zone:
+            entry["label"] = label
+            break
+    else:
+        data["zones"].append({"zone": zone, "label": label})
+    save(data)
+    print(f"Added {zone} as {label}")
+
+
+def remove(text):
+    data = load()
+    entry = find(data, text)
+    data["zones"].remove(entry)
+    if data["pinned"] == entry["zone"]:
+        data["pinned"] = None
+    save(data)
+    print(f"Removed {entry['zone']}")
+
+
+def pin(text):
+    data = load()
+    entry = find(data, text)
+    data["pinned"] = entry["zone"]
+    save(data)
+    print(f"Pinned {entry['label']} ({entry['zone']}) in the bar")
+
+
+def unpin():
+    data = load()
+    data["pinned"] = None
+    save(data)
+    print("No other time zone in the bar")
+
+
+def zones(text):
+    wanted = (text or "").lower().replace(" ", "_")
+    print("\n".join(sorted(z for z in available_timezones() if wanted in z.lower() and "/" in z)))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess clock", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", metavar="VERB")
+    list_parser = verbs.add_parser("list", help="the added zones and which is pinned")
+    list_parser.add_argument("--json", action="store_true")
+    add_parser = verbs.add_parser("add", help="add a zone")
+    add_parser.add_argument("zone", nargs="+")
+    add_parser.add_argument("--label")
+    verbs.add_parser("remove", help="remove a zone").add_argument("zone", nargs="+")
+    verbs.add_parser("pin", help="show a zone in the bar").add_argument("zone", nargs="+")
+    verbs.add_parser("unpin", help="show no other zone in the bar")
+    verbs.add_parser("zones", help="the time zone names").add_argument("text", nargs="*")
+    parser.add_argument("--json", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    try:
+        if args.verb in (None, "list"):
+            show_list(args.json)
+        elif args.verb == "add":
+            add(" ".join(args.zone), args.label)
+        elif args.verb == "remove":
+            remove(" ".join(args.zone))
+        elif args.verb == "pin":
+            pin(" ".join(args.zone))
+        elif args.verb == "unpin":
+            unpin()
+        else:
+            zones(" ".join(args.text))
+    except Failure as failure:
+        print(f"tess clock: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
