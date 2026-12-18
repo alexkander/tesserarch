@@ -110,6 +110,7 @@ bind("XF86AudioNext",  "Next track",               hl.dsp.exec_cmd("playerctl ne
 bind("XF86AudioPause", "Play or pause",            hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 bind("XF86AudioPlay",  "Play or pause (play key)", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 bind("XF86AudioPrev",  "Previous track",           hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
+bind(mainMod .. " + CTRL + A", "Audio", hl.dsp.exec_cmd("quickshell ipc call audio toggle"))
 bind(mainMod .. " + SHIFT + ALT + COMMA", "Notification history", hl.dsp.exec_cmd("quickshell ipc call notifications toggle"))
 bind(mainMod .. " + CTRL + ALT + COMMA", "Toggle do not disturb", hl.dsp.exec_cmd("quickshell ipc call notifications toggleQuiet"))
 bind(mainMod .. " + CTRL + SPACE", "Next wallpaper", hl.dsp.exec_cmd("quickshell ipc call wallpaper next"))

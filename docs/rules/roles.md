@@ -23,3 +23,5 @@ Every piece of the desktop is an Ansible role in `roles/`, run by `playbooks/sit
   whole role.
 - **What only one system has goes in a file named after it** (`pacman.yml`, `aur.yml`), as the
   [agnostic rule](agnostic.md) asks.
+- **A role's commands go under `tess`.** A command a person runs from a terminal is an executable
+  `~/.local/lib/tess/<name>`, installed by its role and run as `tess <name>`; it answers `--help`.

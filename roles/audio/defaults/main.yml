@@ -1,3 +1,5 @@
 ---
 audio_pacman: [pipewire, wireplumber, pipewire-pulse, pipewire-alsa, playerctl, brightnessctl]
 audio_services: [pipewire.socket, pipewire-pulse.socket, wireplumber.service]
+audio_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+audio_units_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"

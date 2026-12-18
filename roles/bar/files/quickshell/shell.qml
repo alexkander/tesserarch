@@ -28,6 +28,9 @@ ShellRoot {
 
   Audio {
     id: audio
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 14 })
+    compositor: compositor
   }
 
   Osd {
@@ -163,7 +166,7 @@ ShellRoot {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             color: theme.foreground
-            opacity: speakerMouse.containsMouse ? 1 : 0.85
+            opacity: speakerMouse.containsMouse || audio.open ? 1 : 0.85
             font.family: "Font Awesome 7 Free"
             font.weight: Font.Black
             font.pixelSize: 12
@@ -174,7 +177,9 @@ ShellRoot {
               anchors.fill: parent
               anchors.margins: -4
               hoverEnabled: true
-              onWheel: wheel => audio.nudge(wheel.angleDelta.y > 0 ? audio.step : -audio.step)
+              cursorShape: Qt.PointingHandCursor
+              onWheel: wheel => audio.nudge("out", wheel.angleDelta.y > 0 ? audio.step : -audio.step)
+              onClicked: audio.toggle()
             }
           }
 

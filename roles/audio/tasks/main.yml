@@ -25,3 +25,35 @@
     state: started
   loop: "{{ audio_services }}"
   tags: [audio]
+
+- name: Create the directories of tess audio and its service
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ audio_tess_dir }}", "{{ audio_units_dir }}"]
+  tags: [audio]
+
+- name: Install tess audio
+  ansible.builtin.copy:
+    src: audio
+    dest: "{{ audio_tess_dir }}/audio"
+    mode: "0755"
+  notify: Restart tess audio follow
+  tags: [audio]
+
+- name: Install the service that moves sound to a screen with speakers
+  ansible.builtin.copy:
+    src: tess-audio-follow.service
+    dest: "{{ audio_units_dir }}/tess-audio-follow.service"
+    mode: "0644"
+  notify: Restart tess audio follow
+  tags: [audio]
+
+- name: Enable it
+  ansible.builtin.systemd_service:
+    name: tess-audio-follow.service
+    scope: user
+    enabled: true
+    daemon_reload: true
+  tags: [audio]

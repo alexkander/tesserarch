@@ -1,0 +1,12 @@
+[Unit]
+Description=tess audio follow: sound goes to a screen with speakers while one is plugged in
+After=graphical-session.target wireplumber.service pipewire-pulse.socket
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/tess audio follow
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import selectors
+import subprocess
+import sys
+
+SUMMARY = "Sound follows a screen with speakers: HDMI or DisplayPort when one is plugged in, back when it goes."
+DETAILS = """\
+    tess audio follow     run until stopped (the user service tess-audio-follow does it at login):
+                          when a screen's audio output becomes available it turns the default, and
+                          when that output goes away the output used before it comes back
+    tess audio outputs    every output, whether something is plugged into it, and the default
+
+Choosing another output by hand while the screen stays plugged in is kept.
+"""
+SCREEN_PORTS = ("HDMI", "DisplayPort")
+QUIET = 0.4
+
+
+def pactl(*args):
+    return subprocess.run(["pactl", *args], capture_output=True, text=True).stdout
+
+
+def outputs():
+    try:
+        sinks = json.loads(pactl("-f", "json", "list", "sinks") or "[]")
+    except json.JSONDecodeError:
+        return []
+    found = []
+    for sink in sinks:
+        port = next((p for p in sink.get("ports", []) if p.get("name") == sink.get("active_port")), {})
+        screen = port.get("type") in SCREEN_PORTS or "hdmi" in sink["name"].lower()
+        found.append({"name": sink["name"], "label": sink.get("description", sink["name"]),
+                      "screen": screen, "plugged": port.get("availability") != "not available"})
+    return found
+
+
+def set_default(name, why):
+    subprocess.run(["pactl", "set-default-sink", name], check=False)
+    print(f"{why}: {name}", flush=True)
+
+
+def follow(args):
+    screens, before = set(), None
+    events = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, text=True, bufsize=1)
+    selector = selectors.DefaultSelector()
+    selector.register(events.stdout, selectors.EVENT_READ)
+    while True:
+        found = outputs()
+        plugged = {o["name"] for o in found if o["screen"] and o["plugged"]}
+        default = pactl("get-default-sink").strip()
+        arrived = plugged - screens
+        if arrived and default not in plugged:
+            before = default
+            set_default(sorted(arrived)[0], "a screen with speakers was plugged in")
+        elif default in screens - plugged:
+            others = sorted((o for o in found if o["plugged"]), key=lambda o: o["screen"])
+            names = [o["name"] for o in others]
+            target = before if before in names else next(iter(names), None)
+            if target:
+                set_default(target, "the screen went away")
+            before = None
+        screens = plugged
+        while True:
+            line = events.stdout.readline()
+            if not line:
+                return 1 if events.wait() else 0
+            if any(f" on {kind} " in line for kind in ("card", "sink", "server")):
+                break
+        while selector.select(timeout=QUIET):
+            if not events.stdout.readline():
+                break
+
+
+def list_outputs(args):
+    default = pactl("get-default-sink").strip()
+    for o in outputs():
+        mark = "*" if o["name"] == default else " "
+        state = "plugged in" if o["plugged"] else "nothing plugged in"
+        print(f"{mark} {o['label']}  ({state})")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess audio", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", metavar="VERB", required=True)
+    verbs.add_parser("follow", help="switch to a screen's speakers while one is plugged in").set_defaults(func=follow)
+    verbs.add_parser("outputs", help="the outputs and what is plugged in").set_defaults(func=list_outputs)
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args) or 0
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())
