@@ -1,0 +1,4 @@
+---
+dotfiles_pacman: [alacritty, nano, noto-fonts, ttf-liberation]
+dotfiles_dest_root: "{{ ansible_facts.env.HOME }}"
+dotfiles_overlay_dirs: []

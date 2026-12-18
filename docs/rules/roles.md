@@ -9,8 +9,10 @@ Every piece of the desktop is an Ansible role in `roles/`, run by `playbooks/sit
 - **Variables start with the role's name** (`packages_pacman`, `hardware_kernels`). What a layer or
   a machine may change is in `defaults/main.yml`, with a default that works on any machine; what is
   computed from them is in `vars/main.yml`.
-- **A layer adds, it does not replace.** A list a layer may want to grow has a twin ending in
-  `_extra`, empty by default, and the role uses both, so the base's own list stays as it is.
+- **A layer adds, it does not replace.** A list a layer may want to grow, or a dictionary of
+  settings it may want to change, has a twin ending in `_extra`, empty by default. The role joins a
+  list to its twin and merges a dictionary with its twin recursively, so the base's own values stay
+  as they are and the layer names only what it changes.
 - **A role installs its own packages**, listed in its defaults (`snapshots_pacman`, `snapshots_aur`)
   and installed through the `packages` role's `pacman` and `aur` tasks, so a piece brings everything
   it needs and the `packages` role keeps only the base.

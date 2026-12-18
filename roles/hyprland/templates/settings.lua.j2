@@ -1,0 +1,16 @@
+{% macro lua(value, indent) -%}
+{%- if value is mapping -%}
+{
+{% for key, item in value.items() %}{{ indent }}    {{ key if key is match('^[A-Za-z_][A-Za-z0-9_]*$') else '[' ~ (key | to_json) ~ ']' }} = {{ lua(item, indent ~ '    ') }},
+{% endfor %}{{ indent }}}
+{%- elif value is boolean -%}{{ 'true' if value else 'false' }}
+{%- elif value is number -%}{{ value }}
+{%- elif value is string -%}{{ value | to_json }}
+{%- else -%}{ {% for item in value %}{{ lua(item, indent) }}{{ ', ' if not loop.last else '' }}{% endfor %} }
+{%- endif -%}
+{%- endmacro -%}
+hl.config({{ lua(hyprland_settings_wanted, '') }})
+
+return {
+    bindings = {{ lua(hyprland_bindings_extra, '    ') }},
+}

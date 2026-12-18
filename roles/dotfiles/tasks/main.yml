@@ -1,0 +1,40 @@
+---
+- name: Install the terminal, the editor and the fonts, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [dotfiles]
+  vars:
+    packages_pacman_wanted: "{{ dotfiles_pacman }}"
+  tags: [dotfiles]
+
+- name: List the dotfiles, the overlays' files replacing the role's ones at the same path
+  ansible.builtin.set_fact:
+    dotfiles_tree: >-
+      {{ [dotfiles_tree | default([]), lookup('community.general.filetree', item, wantlist=True)]
+         | community.general.lists_mergeby('path') }}
+  loop: "{{ [role_path ~ '/files'] + dotfiles_overlay_dirs | map('expanduser') }}"
+  tags: [dotfiles]
+
+- name: Create the directories the dotfiles go in
+  ansible.builtin.file:
+    path: "{{ dotfiles_dest_root }}/{{ item.path }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ dotfiles_tree | selectattr('state', 'eq', 'directory') }}"
+  loop_control:
+    label: "{{ item.path }}"
+  tags: [dotfiles]
+
+- name: Copy the dotfiles, keeping a replaced one beside it
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ dotfiles_dest_root }}/{{ item.path }}"
+    mode: "0644"
+    follow: false
+    backup: true
+  loop: "{{ dotfiles_tree | selectattr('state', 'eq', 'file') }}"
+  loop_control:
+    label: "{{ item.path }}"
+  tags: [dotfiles]

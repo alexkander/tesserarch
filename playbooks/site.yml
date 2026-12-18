@@ -19,6 +19,10 @@
       tags: [hardware]
     - role: alexkander.tesserarch.snapshots
       tags: [snapshots]
+    - role: alexkander.tesserarch.dotfiles
+      tags: [dotfiles]
+    - role: alexkander.tesserarch.hyprland
+      tags: [hyprland]
   post_tasks:
     - name: Close the snapshot pair of this run
       ansible.builtin.include_role:

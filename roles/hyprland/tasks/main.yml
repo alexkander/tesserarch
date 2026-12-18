@@ -1,0 +1,55 @@
+---
+- name: Install Hyprland, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [hyprland]
+  vars:
+    packages_pacman_wanted: "{{ hyprland_pacman }}"
+  tags: [hyprland]
+
+- name: Create Hyprland's configuration directories
+  ansible.builtin.file:
+    path: "{{ hyprland_config_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [".", scripts]
+  tags: [hyprland]
+
+- name: Write Hyprland's settings, the base's merged with the layer's and the machine's
+  ansible.builtin.template:
+    src: settings.lua.j2
+    dest: "{{ hyprland_config_dir }}/settings.lua"
+    mode: "0644"
+  tags: [hyprland]
+
+- name: Copy Hyprland's configuration
+  ansible.builtin.copy:
+    src: hyprland.lua
+    dest: "{{ hyprland_config_dir }}/hyprland.lua"
+    mode: "0644"
+    backup: true
+  tags: [hyprland]
+
+- name: Copy Hyprland's scripts
+  ansible.builtin.copy:
+    src: scripts/
+    dest: "{{ hyprland_config_dir }}/scripts/"
+    mode: "0755"
+  tags: [hyprland]
+
+- name: Create the directory for the session's start command
+  ansible.builtin.file:
+    path: "{{ hyprland_session | dirname }}"
+    state: directory
+    mode: "0755"
+  tags: [hyprland]
+
+- name: Start the desktop session with Hyprland
+  ansible.builtin.file:
+    src: /usr/bin/start-hyprland
+    dest: "{{ hyprland_session }}"
+    state: link
+    force: true
+  tags: [hyprland]

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -u
+
+systemd-detect-virt -q || exit 0
+
+# virtio-gpu: Hyprland's first modeset can draw the output tiny on a white screen; only a real mode change clears it.
+sleep 2
+hyprctl eval 'hl.monitor({ output = "", mode = "1024x768@60", position = "auto", scale = 1 })' >/dev/null
+sleep 0.5
+hyprctl eval 'hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })' >/dev/null
+
+kernel_mode() {
+  local c
+  for c in /sys/class/drm/card*-*; do
+    [[ -f $c/status && $(<"$c/status") == connected ]] || continue
+    head -n 1 "$c/modes"
+    return
+  done
+}
+
+current_mode() {
+  hyprctl monitors | awk '/^\t[0-9]+x[0-9]+@/ { sub(/@.*/, "", $1); print $1; exit }'
+}
+
+follow_window() {
+  local mode
+  mode="$(kernel_mode)"
+  [[ -n $mode && $mode != "$(current_mode)" ]] || return 0
+  hyprctl eval "hl.monitor({ output = \"\", mode = \"$mode\", position = \"auto\", scale = 1 })" >/dev/null
+}
+
+sock="${XDG_RUNTIME_DIR:-/run/user/$UID}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:-}/.socket.sock"
+# Hyprland ignores the new preferred mode the guest is offered when the QEMU window is resized.
+coproc udev { exec udevadm monitor --udev --subsystem-match=drm 2>/dev/null; }
+udev_pid=$udev_PID
+exec {events}<&"${udev[0]}"
+trap 'kill "$udev_pid" 2>/dev/null' EXIT
+
+pending=false
+while [[ -S $sock ]]; do
+  read -r -t 0.5 line <&"$events"
+  rc=$?
+  if (( rc == 0 )); then
+    [[ $line == *change* ]] && pending=true
+  elif (( rc <= 128 )); then
+    break
+  elif $pending; then
+    pending=false
+    follow_window
+  fi
+done

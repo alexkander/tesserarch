@@ -1,0 +1,2 @@
+---
+hyprland_settings_wanted: "{{ hyprland_settings | combine(hyprland_settings_extra, recursive=True) }}"

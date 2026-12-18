@@ -31,11 +31,17 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 
 ## What it sets up today
 
-| Piece | Choice |
-| --- | --- |
-| Drivers | found by the bootstrap from the PCI graphics controllers and the CPU, nothing to choose: firmware (`linux-firmware`, `sof-firmware`), the CPU's microcode, Mesa's Vulkan and video drivers for Intel or AMD, and for an NVIDIA GPU from Turing on the open driver (`nvidia-open`, or `nvidia-open-dkms` with the headers when another kernel is installed) with its video decoding. On a laptop where NVIDIA is not the only GPU, the integrated one keeps driving the desktop |
-| Restore points | snapper on `/`, bootable from Limine's menu |
-| Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed |
+| Piece | Choice | Key |
+| --- | --- | --- |
+| Drivers | found by the bootstrap from the PCI graphics controllers and the CPU, nothing to choose: firmware (`linux-firmware`, `sof-firmware`), the CPU's microcode, Mesa's Vulkan and video drivers for Intel or AMD, and for an NVIDIA GPU from Turing on the open driver (`nvidia-open`, or `nvidia-open-dkms` with the headers when another kernel is installed) with its video decoding. On a laptop where NVIDIA is not the only GPU, the integrated one keeps driving the desktop | — |
+| Compositor | Hyprland, configured in Lua; the session starts on tty1 after logging in | — |
+| Terminal | Alacritty, slightly translucent | `SUPER + RETURN` |
+| Windows | tiled, `SUPER + T` floats one, `SUPER + W` closes it, `SUPER + ESCAPE` leaves Hyprland | arrows with `SUPER` move the focus |
+| Workspaces | five, and a scratchpad | `SUPER + 1`…`5`; `SUPER + SHIFT + 1`…`5` moves the window; `SUPER + S` the scratchpad |
+| Window groups | windows stacked as tabs in one tile | `SUPER + G` groups or ungroups; `SUPER + ALT` + arrow moves the window into the group on that side |
+| Copy and paste | the same keys in apps and terminals: Hyprland sends `Ctrl + C`/`V` to an app and `Ctrl + Shift + C`/`V` to a terminal | `SUPER + C` copy, `SUPER + V` paste, `SUPER + X` cut, `SUPER + A` select all |
+| Restore points | snapper on `/`, bootable from Limine's menu | — |
+| Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
 
 ## Restore points
 
@@ -60,12 +66,29 @@ with (limine-snapper-sync). To go back: boot the snapshot, check it works, then 
 
 ## Your own layer
 
-A layer adds packages through variables, so the base's own lists stay as they are:
+A layer adds to the base through variables, so the base's own values stay as they are:
 
 | Variable | What it adds |
 | --- | --- |
 | `packages_pacman_extra`, `packages_aur_extra` | packages installed after the base's own |
 | `packages_aur_nocheck` | AUR packages built without running their tests |
+| `dotfiles_overlay_dirs` | directories copied over the dotfiles, in order: a file at the same path replaces the base's |
+| `hyprland_settings_extra` | Hyprland settings merged over the base's `hyprland_settings`, as `{general: {gaps_out: 6}, input: {kb_layout: es}}`: only the keys named change |
+| `hyprland_bindings_extra` | keys for the base's bindings, by their description, as `{Close window: SUPER + Q}`; an empty string removes the binding |
+
+A machine's own `~/.config/tesserarch/vars.yml` can set the same variables, and wins over the layer.
+
+Anything else in Hyprland (animations, window rules, new bindings) goes in Lua: a layer brings
+`~/.config/hypr/layer.lua` through its dotfiles overlay, and what only one machine needs (a monitor's
+position or scale, one mouse's sensitivity) goes in `~/.config/hypr/local.lua`, outside every
+repository. Both are loaded after the base's configuration, `local.lua` last, and get `bind` and
+`mainMod` as arguments:
+
+```lua
+local bind, mainMod = ...
+hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "auto-right", scale = 1 })
+bind(mainMod .. " + B", "Browser", hl.dsp.exec_cmd("librewolf"))
+```
 
 ## Licence
 

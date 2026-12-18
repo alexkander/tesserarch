@@ -50,3 +50,11 @@ Why: Arch's own packages are the ones its bug trackers and wiki describe, and a 
 Arch is the first suspect when a machine that runs plain Arch fine misbehaves. Arch is the base
 system today, not a requirement of the design: what only Arch has stays in the places the agnostic
 rule names.
+
+## 6. Dotfiles are copies, not symlinks
+
+The `dotfiles` role copies `roles/dotfiles/files/<path>` to `~/<path>`, and each role that owns a
+program's configuration copies its own the same way. A copy keeps the desktop working when the
+checkout moves or is deleted, and `--check --diff` shows a pending change before it lands. The cost
+is that an edit in the repository reaches `$HOME` only on the next run. A file replaced by a copy is
+kept beside it with a timestamp suffix.

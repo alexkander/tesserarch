@@ -11,3 +11,5 @@ layer pins a version, and a major version tells it the release needs something f
 - The firmware, microcode and GPU drivers the machine's devices need, NVIDIA's included.
 - Restore points: snapper snapshots of `/` before and after every package transaction and every run,
   hourly ones, all bootable from Limine's menu.
+- The desktop: Hyprland with its window, workspace, group and copy-and-paste keys, Alacritty, and
+  the dotfiles, which a layer extends with overlay directories.
