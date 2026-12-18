@@ -1,0 +1,31 @@
+{% set p = theme_palette %}
+hl.config({
+  general = {
+    col = {
+      active_border   = { colors = { "rgba({{ p.accent[1:] }}ee)", "rgba({{ p.magenta[1:] }}ee)" }, angle = 45 },
+      inactive_border = "rgba({{ p.muted[1:] }}aa)",
+    },
+  },
+  group = {
+    col = {
+      border_active   = { colors = { "rgba({{ p.accent[1:] }}ee)", "rgba({{ p.magenta[1:] }}ee)" }, angle = 45 },
+      border_inactive = "rgba({{ p.muted[1:] }}aa)",
+    },
+    groupbar = {
+      text_color          = "rgb({{ p.darker_background[1:] }})",
+      text_color_inactive = "rgb({{ p.foreground[1:] }})",
+      col = {
+        active   = "rgba({{ p.accent[1:] }}ee)",
+        inactive = "rgba({{ p.lighter_background[1:] }}ee)",
+      },
+    },
+  },
+  decoration = {
+    shadow = {
+      color = "rgba({{ p.darker_background[1:] }}ee)",
+    },
+  },
+  misc = {
+    background_color = "rgb({{ p.background[1:] }})",
+  },
+})

@@ -1,0 +1,52 @@
+---
+- name: Install the settings store apps read their colour scheme from, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [theme]
+  vars:
+    packages_pacman_wanted: "{{ theme_pacman }}"
+  tags: [theme]
+
+- name: Load the palette of {{ theme_name }}
+  ansible.builtin.include_vars:
+    file: "{{ theme_name }}.yml"
+    name: theme_base
+  tags: [theme]
+
+- name: Apply a layer's changes to the palette
+  ansible.builtin.set_fact:
+    theme_palette: "{{ theme_base.theme_palette | combine(theme_palette_extra) }}"
+  tags: [theme]
+
+- name: Create the directories the theme files go in
+  ansible.builtin.file:
+    path: "{{ theme_config_root }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ theme_files | map(attribute='dest') | map('dirname') | unique }}"
+  tags: [theme]
+
+- name: Write each app's colours from the palette
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ theme_config_root }}/{{ item.dest }}"
+    mode: "0644"
+  loop: "{{ theme_files }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  tags: [theme]
+
+- name: Read the colour scheme apps are told to follow
+  ansible.builtin.command: gsettings get org.gnome.desktop.interface color-scheme
+  register: theme_color_scheme
+  changed_when: false
+  check_mode: false
+  tags: [theme]
+
+- name: Tell apps to follow the theme's mode
+  ansible.builtin.command: gsettings set org.gnome.desktop.interface color-scheme prefer-{{ theme_palette.mode }}
+  when: theme_color_scheme.stdout != "'prefer-" ~ theme_palette.mode ~ "'"
+  changed_when: true
+  tags: [theme]

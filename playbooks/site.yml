@@ -27,6 +27,8 @@
       tags: [boot_splash]
     - role: alexkander.tesserarch.greeter
       tags: [greeter]
+    - role: alexkander.tesserarch.theme
+      tags: [theme]
   post_tasks:
     - name: Close the snapshot pair of this run
       ansible.builtin.include_role:

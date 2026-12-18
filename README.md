@@ -26,6 +26,12 @@ cd ~/repositories/tesserarch
 later run can go through the same script with Ansible's own options, such as `--check --diff` to
 show what a run would change without changing anything.
 
+To try the light theme without changing any setting, run it with the other name, then log in again:
+
+```bash
+./bootstrap.sh -e theme_name=catppuccin-latte
+```
+
 Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside every repository;
 `bootstrap.sh` passes it to every run.
 
@@ -41,6 +47,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Workspaces | five, and a scratchpad | `SUPER + 1`…`5`; `SUPER + SHIFT + 1`…`5` moves the window; `SUPER + S` the scratchpad |
 | Window groups | windows stacked as tabs in one tile | `SUPER + G` groups or ungroups; `SUPER + ALT` + arrow moves the window into the group on that side |
 | Copy and paste | the same keys in apps and terminals: Hyprland sends `Ctrl + C`/`V` to an app and `Ctrl + Shift + C`/`V` to a terminal | `SUPER + C` copy, `SUPER + V` paste, `SUPER + X` cut, `SUPER + A` select all |
+| Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
 
@@ -94,6 +101,8 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `packages_pacman_extra`, `packages_aur_extra` | packages installed after the base's own |
 | `packages_aur_nocheck` | AUR packages built without running their tests |
 | `dotfiles_overlay_dirs` | directories copied over the dotfiles, in order: a file at the same path replaces the base's |
+| `theme_name` | `catppuccin` (dark, the default) or `catppuccin-latte` (light) |
+| `theme_palette_extra` | colours changed over the theme's palette, as `{accent: "#f5a97f"}` |
 | `greeter_autologin` | `true` logs the user into the desktop at boot, without the login screen |
 | `hyprland_settings_extra` | Hyprland settings merged over the base's `hyprland_settings`, as `{general: {gaps_out: 6}, input: {kb_layout: es}}`: only the keys named change |
 | `hyprland_bindings_extra` | keys for the base's bindings, by their description, as `{Close window: SUPER + Q}`; an empty string removes the binding |

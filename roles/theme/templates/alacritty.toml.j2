@@ -1,0 +1,40 @@
+{% set p = theme_palette %}
+[colors.primary]
+background = "{{ p.background }}"
+foreground = "{{ p.foreground }}"
+
+[colors.cursor]
+text = "{{ p.background }}"
+cursor = "{{ p.bright_foreground }}"
+
+[colors.selection]
+text = "{{ p.foreground }}"
+background = "{{ p.selection }}"
+
+[colors.search.matches]
+foreground = "{{ p.background }}"
+background = "{{ p.yellow }}"
+
+[colors.search.focused_match]
+foreground = "{{ p.background }}"
+background = "{{ p.red }}"
+
+[colors.normal]
+black = "{{ p.background }}"
+red = "{{ p.red }}"
+green = "{{ p.green }}"
+yellow = "{{ p.yellow }}"
+blue = "{{ p.blue }}"
+magenta = "{{ p.magenta }}"
+cyan = "{{ p.cyan }}"
+white = "{{ p.foreground }}"
+
+[colors.bright]
+black = "{{ p.muted }}"
+red = "{{ p.bright_red }}"
+green = "{{ p.bright_green }}"
+yellow = "{{ p.bright_yellow }}"
+blue = "{{ p.bright_blue }}"
+magenta = "{{ p.bright_magenta }}"
+cyan = "{{ p.bright_cyan }}"
+white = "{{ p.bright_foreground }}"

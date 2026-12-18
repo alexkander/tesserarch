@@ -1,3 +1,5 @@
+general.import = ["~/.config/alacritty/theme.toml"]
+
 [window]
 opacity = 0.95
 padding.x = 14

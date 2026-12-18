@@ -170,6 +170,9 @@ hl.window_rule({
     float = true,
 })
 
+local theme = loadfile(os.getenv("HOME") .. "/.config/hypr/theme.lua")
+if theme then theme() end
+
 local layer = loadfile(os.getenv("HOME") .. "/.config/hypr/layer.lua")
 if layer then layer(bind, mainMod) end
 

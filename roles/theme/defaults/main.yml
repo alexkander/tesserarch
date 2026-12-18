@@ -1,0 +1,12 @@
+---
+theme_pacman: [dconf, gsettings-desktop-schemas]
+theme_name: catppuccin
+theme_palette_extra: {}
+theme_config_root: "{{ ansible_facts.env.HOME }}/.config"
+theme_files:
+  - src: hyprland.lua.j2
+    dest: hypr/theme.lua
+  - src: alacritty.toml.j2
+    dest: alacritty/theme.toml
+  - src: gtk-3.0-settings.ini.j2
+    dest: gtk-3.0/settings.ini

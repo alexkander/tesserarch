@@ -14,6 +14,10 @@ hyprland_settings:
     layout: dwindle
   group:
     groupbar:
+      font_size: 12
+      font_family: Liberation Mono
+      font_weight_active: bold
+      font_weight_inactive: normal
       height: 20
       indicator_height: 2
       gradients: true
