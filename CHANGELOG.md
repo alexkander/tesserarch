@@ -21,3 +21,4 @@ layer pins a version, and a major version tells it the release needs something f
 - An app launcher that also lists and runs every keybinding, a menu with the system's actions, and
   the logo in the bar to open the launcher.
 - Notifications: pop-ups, a history behind the bar's bell and do not disturb.
+- Sound through PipeWire, the media and brightness keys, and an indicator of the level they set.

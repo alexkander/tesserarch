@@ -31,6 +31,8 @@
       tags: [theme]
     - role: alexkander.tesserarch.wallpapers
       tags: [wallpapers]
+    - role: alexkander.tesserarch.audio
+      tags: [audio]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

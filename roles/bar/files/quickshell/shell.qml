@@ -26,6 +26,17 @@ ShellRoot {
     compositor: compositor
   }
 
+  Audio {
+    id: audio
+  }
+
+  Osd {
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 14 })
+    audio: audio
+    compositor: compositor
+  }
+
   Notifications {
     id: notifications
     theme: theme
@@ -148,6 +159,24 @@ ShellRoot {
             verticalCenter: parent.verticalCenter
           }
           spacing: 14
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: theme.foreground
+            opacity: speakerMouse.containsMouse ? 1 : 0.85
+            font.family: "Font Awesome 7 Free"
+            font.weight: Font.Black
+            font.pixelSize: 12
+            text: audio.speaker(audio.sink)
+
+            MouseArea {
+              id: speakerMouse
+              anchors.fill: parent
+              anchors.margins: -4
+              hoverEnabled: true
+              onWheel: wheel => audio.nudge(wheel.angleDelta.y > 0 ? audio.step : -audio.step)
+            }
+          }
 
           Text {
             anchors.verticalCenter: parent.verticalCenter

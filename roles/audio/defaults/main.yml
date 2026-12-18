@@ -1,0 +1,3 @@
+---
+audio_pacman: [pipewire, wireplumber, pipewire-pulse, pipewire-alsa, playerctl, brightnessctl]
+audio_services: [pipewire.socket, pipewire-pulse.socket, wireplumber.service]

@@ -45,6 +45,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Bar | at the bottom of every screen: the five workspaces, the focused one marked and the empty ones dimmed, and the date and time | a click on a workspace goes to it |
 | App launcher | a grid of the installed apps with a search field; `?` in front of the search lists every keybinding instead, and `Enter` runs the selected one. The tesserarch logo at the left of the bar opens it too | `SUPER + SPACE`; `SUPER + K` for the keybindings; arrows or `Tab` move, `Enter` opens, `Esc` closes |
 | Menu | apps, keybindings and the system's actions (suspend, log out, reboot, shut down), searched as one list | `SUPER + ALT + SPACE`; arrows or `j`/`k` move, `→` or `Enter` opens, `←` goes back |
+| Volume and brightness | the media keys change the volume, the microphone, the screen's brightness and the music, even on the lock screen, and a card near the bottom of the screen shows the level for a moment; the speaker in the bar shows the volume, and the wheel over it changes it | the volume, mute, microphone, brightness and media keys |
 | Notifications | pop-ups at the top right, a history kept across restarts behind the bar's bell, which counts the unread, and do not disturb; a critical one stays until closed and shows even in do not disturb | `SUPER + SHIFT + ALT + COMMA` for the history, where arrows or `j`/`k` move, `Enter` opens the notification's app and `Delete` or `x` removes it; `SUPER + CTRL + ALT + COMMA` for do not disturb |
 | Wallpaper | the first one, an eclipse over a castle, until another is chosen, then the last one chosen; stylised versions of the author's photos (CC BY 4.0), drawn by Quickshell with a fade between them | `SUPER + CTRL + SPACE` for the next one |
 | Terminal | Alacritty, slightly translucent | `SUPER + RETURN` |
@@ -72,6 +73,8 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Compositor and windows | [Hyprland](https://hypr.land), configured in Lua | `hyprland` | windows, workspaces, groups, scratchpad, keybindings, copy and paste; a layer overrides its settings |
 | Bar | [Quickshell](https://quickshell.org) | `bar` | drawn in QML; it reaches the compositor only through `Compositor.qml`, so another compositor needs one backend file |
 | App launcher, menu and keybindings | [Quickshell](https://quickshell.org), with [Font Awesome](https://fontawesome.com)'s icons | `bar` | apps from their `.desktop` files; keybindings from the compositor, through `Compositor.qml` |
+| Sound | [PipeWire](https://pipewire.org) with [WirePlumber](https://gitlab.freedesktop.org/pipewire/wireplumber), and its PulseAudio and ALSA sides | `audio` | started for every user at login |
+| Media and brightness keys | `wpctl` (WirePlumber), [brightnessctl](https://github.com/Hummer12007/brightnessctl) and [playerctl](https://github.com/altdesktop/playerctl); the indicator and the speaker, [Quickshell](https://quickshell.org) | `audio`, `hyprland`, `bar` | brightness steps on a curve, finer when dim |
 | Notifications | [Quickshell](https://quickshell.org)'s notification server, with [libnotify](https://gitlab.gnome.org/GNOME/libnotify)'s `notify-send` for scripts | `bar` | the history is kept in `~/.local/state/quickshell/notifications.json` |
 | Wallpaper | [Quickshell](https://quickshell.org) | `wallpapers`, `bar` | the images go to `~/.local/share/wallpapers`, where any added by hand join them; the choice is kept in `~/.local/state/wallpaper` |
 | Desktop portal | [xdg-desktop-portal-hyprland](https://github.com/hyprwm/xdg-desktop-portal-hyprland) | `hyprland` | what apps use to share the screen and open the system's dialogs |
@@ -110,7 +113,7 @@ The `hardware` role installs, from what it finds:
 - NVIDIA graphics: [`nvidia-open`](https://github.com/NVIDIA/open-gpu-kernel-modules) (`nvidia-open-dkms` and the headers when another kernel is installed),
   [`nvidia-utils`](https://www.nvidia.com/en-us/drivers/unix/), [`libva-nvidia-driver`](https://github.com/elFarto/nvidia-vaapi-driver) and their environment variables.
 
-Not there yet: a volume and brightness indicator, a lock screen, screenshots, and the
+Not there yet: a lock screen, screenshots, and the
 network, audio and Bluetooth panels.
 
 ## Restore points

@@ -1,0 +1,27 @@
+---
+- name: Install PipeWire with its PulseAudio and ALSA sides, and the media and brightness keys' tools, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [audio]
+  vars:
+    packages_pacman_wanted: "{{ audio_pacman }}"
+  tags: [audio]
+
+- name: Start the PipeWire session and its PulseAudio server at every login
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: global
+    enabled: true
+  loop: "{{ audio_services }}"
+  become: true
+  tags: [audio]
+
+- name: Start them in the running session
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+    state: started
+  loop: "{{ audio_services }}"
+  tags: [audio]
