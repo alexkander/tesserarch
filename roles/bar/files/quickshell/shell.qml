@@ -73,6 +73,13 @@ ShellRoot {
     compositor: compositor
   }
 
+  Weather {
+    id: weather
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
+    compositor: compositor
+  }
+
   Notifications {
     id: notifications
     theme: theme
@@ -291,6 +298,41 @@ ShellRoot {
               cursorShape: Qt.PointingHandCursor
               onWheel: wheel => audio.nudge("out", wheel.angleDelta.y > 0 ? audio.step : -audio.step)
               onClicked: audio.toggle()
+            }
+          }
+
+          Item {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !!weather.report
+            width: weatherRow.implicitWidth
+            height: weatherRow.implicitHeight
+
+            Row {
+              id: weatherRow
+              spacing: 6
+
+              Text {
+                anchors.verticalCenter: weatherTemperature.verticalCenter
+                color: theme.foreground
+                font.family: "Font Awesome 7 Free"
+                font.weight: Font.Black
+                font.pixelSize: 12
+                text: weather.report ? weather.glyph(weather.report.current.code, weather.report.current.day) : ""
+              }
+
+              Text {
+                id: weatherTemperature
+                color: theme.foreground
+                font: root.barFont
+                text: weather.degrees(weather.report?.current?.temperature)
+              }
+            }
+
+            MouseArea {
+              anchors.fill: parent
+              anchors.margins: -4
+              cursorShape: Qt.PointingHandCursor
+              onClicked: weather.toggle()
             }
           }
 

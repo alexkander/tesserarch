@@ -41,6 +41,8 @@
       tags: [bluetooth]
     - role: alexkander.tesserarch.calendar
       tags: [calendar]
+    - role: alexkander.tesserarch.weather
+      tags: [weather]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

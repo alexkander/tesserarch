@@ -1,0 +1,24 @@
+---
+- name: Create the directories of tess weather and of this machine's settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ weather_tess_dir }}", "{{ weather_settings_dir }}"]
+  tags: [weather]
+
+- name: Install tess weather
+  ansible.builtin.copy:
+    src: weather
+    dest: "{{ weather_tess_dir }}/weather"
+    mode: "0755"
+  tags: [weather]
+
+- name: Start this machine's weather at the place a layer suggests, unless it has its own
+  ansible.builtin.copy:
+    dest: "{{ weather_settings_dir }}/weather.json"
+    content: "{{ weather_location | to_json }}\n"
+    force: false
+    mode: "0644"
+  when: weather_location | length > 0
+  tags: [weather]

@@ -1,0 +1,4 @@
+---
+weather_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+weather_settings_dir: "{{ ansible_facts.env.HOME }}/.config/tesserarch"
+weather_location: {}

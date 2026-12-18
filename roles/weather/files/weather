@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+LOCATION_FILE = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "tesserarch/weather.json"
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
+ZONEINFO = "/usr/share/zoneinfo/"
+TIMEOUT = 8
+HOURS = 12
+SUMMARY = "The weather where this machine is, from Open-Meteo."
+DETAILS = """\
+    tess weather [report] [--json]       current conditions, the next hours and days
+    tess weather search <text> [--json]  places matching a name
+    tess weather location                the location in use, and where it comes from
+    tess weather location set <place>    use the first place matching <place>
+    tess weather location set <name> <latitude> <longitude>
+    tess weather location clear          go back to the city of the time zone
+
+The location is kept on this machine in ~/.config/tesserarch/weather.json.
+Without one, the city that names the system's time zone is used, as Lima for
+America/Lima. Only Open-Meteo is contacted.
+"""
+CONDITIONS = {
+    0: "Clear", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Freezing fog",
+    51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
+    61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain",
+    71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains",
+    80: "Light showers", 81: "Showers", 82: "Violent showers", 85: "Snow showers", 86: "Snow showers",
+    95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Thunderstorm with hail",
+}
+
+
+class Failure(Exception):
+    pass
+
+
+def fetch(url, params=None):
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    request = urllib.request.Request(url, headers={"User-Agent": "tess-weather"})
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            return json.load(response)
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        raise Failure(f"cannot reach {urllib.parse.urlsplit(url).netloc}: {getattr(error, 'reason', error)}")
+
+
+def place(name, latitude, longitude):
+    return {"name": name, "latitude": round(float(latitude), 4), "longitude": round(float(longitude), 4)}
+
+
+def stored_location():
+    try:
+        data = json.loads(LOCATION_FILE.read_text())
+        return place(data["name"], data["latitude"], data["longitude"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def time_zone():
+    zone = os.environ.get("TZ", "").lstrip(":")
+    if not zone:
+        target = os.path.realpath("/etc/localtime")
+        zone = target.split(ZONEINFO, 1)[1] if ZONEINFO in target else ""
+    return zone
+
+
+def zone_location():
+    zone = time_zone()
+    city = zone.rsplit("/", 1)[-1].replace("_", " ")
+    if "/" not in zone or not city:
+        raise Failure("no location set and the time zone names no city; set one with: tess weather location set <city>")
+    data = fetch(GEOCODING_URL, {"name": city, "count": 10, "language": "en", "format": "json"})
+    results = data.get("results") or []
+    match = next((r for r in results if r.get("timezone") == zone), None)
+    if not match:
+        raise Failure(f"no place named {city!r} in {zone}; set one with: tess weather location set <city>")
+    return place(match["name"], match["latitude"], match["longitude"])
+
+
+def location():
+    stored = stored_location()
+    if stored:
+        return {**stored, "source": "set"}
+    return {**zone_location(), "source": "zone"}
+
+
+def search(text):
+    data = fetch(GEOCODING_URL, {"name": text, "count": 8, "language": "en", "format": "json"})
+    found = []
+    for result in data.get("results") or []:
+        detail = ", ".join(part for part in (result.get("admin1"), result.get("country")) if part)
+        found.append({**place(result["name"], result["latitude"], result["longitude"]), "detail": detail})
+    return found
+
+
+def report():
+    where = location()
+    data = fetch(FORECAST_URL, {
+        "latitude": where["latitude"],
+        "longitude": where["longitude"],
+        "current": "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day",
+        "hourly": "temperature_2m,weather_code,precipitation_probability,precipitation,is_day",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum",
+        "timezone": "auto",
+        "forecast_days": 7,
+    })
+    try:
+        current, hourly, daily = data["current"], data["hourly"], data["daily"]
+        start = next((i for i, time in enumerate(hourly["time"]) if time > current["time"]), 0)
+        return {
+            "location": where,
+            "current": {
+                "time": current["time"],
+                "temperature": current["temperature_2m"],
+                "feels": current["apparent_temperature"],
+                "humidity": current["relative_humidity_2m"],
+                "wind": current["wind_speed_10m"],
+                "code": current["weather_code"],
+                "condition": CONDITIONS.get(current["weather_code"], ""),
+                "day": bool(current["is_day"]),
+            },
+            "hours": [{
+                "time": hourly["time"][i],
+                "temperature": hourly["temperature_2m"][i],
+                "code": hourly["weather_code"][i],
+                "rain": hourly["precipitation_probability"][i],
+                "mm": hourly["precipitation"][i],
+                "day": bool(hourly["is_day"][i]),
+            } for i in range(start, min(start + HOURS, len(hourly["time"])))],
+            "days": [{
+                "date": date,
+                "code": daily["weather_code"][i],
+                "condition": CONDITIONS.get(daily["weather_code"][i], ""),
+                "max": daily["temperature_2m_max"][i],
+                "min": daily["temperature_2m_min"][i],
+                "rain": daily["precipitation_probability_max"][i],
+                "mm": daily["precipitation_sum"][i],
+            } for i, date in enumerate(daily["time"])],
+        }
+    except (KeyError, TypeError, IndexError):
+        raise Failure("Open-Meteo returned an unexpected forecast")
+
+
+def degrees(value):
+    return f"{round(value)}°" if value is not None else "—"
+
+
+def millimetres(value):
+    return f"{value or 0:.1f} mm"
+
+
+def show_report(as_json):
+    data = report()
+    if as_json:
+        print(json.dumps(data))
+        return
+    now, where = data["current"], data["location"]
+    origin = " (from the time zone)" if where["source"] == "zone" else ""
+    print(f"{where['name']}{origin}: {degrees(now['temperature'])}C, {now['condition'].lower()}")
+    today = data["days"][0] if data["days"] else {}
+    print(f"feels {degrees(now['feels'])} · wind {round(now['wind'])} km/h · humidity {now['humidity']} % · "
+          f"rain today {today.get('rain') or 0} %, {millimetres(today.get('mm'))}")
+    for day in data["days"]:
+        print(f"{day['date']}  {degrees(day['min']):>4} {degrees(day['max']):>4}  {day['rain'] or 0:>3} %"
+              f" {millimetres(day['mm']):>8}  {day['condition']}")
+
+
+def show_search(text, as_json):
+    found = search(text)
+    if as_json:
+        print(json.dumps(found))
+        return
+    if not found:
+        print(f"No place matches {text!r}")
+    for entry in found:
+        print(f"{entry['name']}, {entry['detail']}  {entry['latitude']} {entry['longitude']}")
+
+
+def save(entry):
+    LOCATION_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temporary = LOCATION_FILE.with_suffix(".tmp")
+    temporary.write_text(json.dumps(entry) + "\n")
+    temporary.replace(LOCATION_FILE)
+
+
+def set_location(words):
+    if len(words) >= 3:
+        try:
+            entry = place(" ".join(words[:-2]), words[-2], words[-1])
+        except ValueError:
+            entry = None
+        if entry:
+            save(entry)
+            print(f"Weather location: {entry['name']}")
+            return
+    found = search(" ".join(words))
+    if not found:
+        raise Failure(f"no place matches {' '.join(words)!r}")
+    entry = {key: found[0][key] for key in ("name", "latitude", "longitude")}
+    save(entry)
+    print(f"Weather location: {entry['name']}, {found[0]['detail']}")
+
+
+def show_location():
+    where = location()
+    origin = "from the time zone" if where["source"] == "zone" else f"set in {LOCATION_FILE}"
+    print(f"{where['name']} ({where['latitude']}, {where['longitude']}), {origin}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess weather", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", metavar="VERB")
+    report_parser = verbs.add_parser("report", help="current conditions, the next hours and days")
+    report_parser.add_argument("--json", action="store_true")
+    search_parser = verbs.add_parser("search", help="places matching a name")
+    search_parser.add_argument("text", nargs="+")
+    search_parser.add_argument("--json", action="store_true")
+    location_parser = verbs.add_parser("location", help="show, set or clear the location")
+    location_parser.add_argument("action", nargs="?", choices=["set", "clear"])
+    location_parser.add_argument("words", nargs="*")
+    parser.add_argument("--json", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    try:
+        if args.verb in (None, "report"):
+            show_report(args.json)
+        elif args.verb == "search":
+            show_search(" ".join(args.text), args.json)
+        elif args.action == "set":
+            if not args.words:
+                parser.error("location set needs a place")
+            set_location(args.words)
+        elif args.action == "clear":
+            LOCATION_FILE.unlink(missing_ok=True)
+            print("Weather location: the city of the time zone")
+        else:
+            show_location()
+    except Failure as failure:
+        print(f"tess weather: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

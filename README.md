@@ -48,6 +48,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Network | a panel from the bar's Wi-Fi icon: the connection, ping, traffic, IP address and gateway, the DNS provider (DHCP, Cloudflare, Google or your own), Wi-Fi on or off, the known and nearby networks, a QR code that shares the Wi-Fi, and a speed test; `tess network` does the same from a terminal | `SUPER + CTRL + N`; arrows or `h`/`j`/`k`/`l` move, `Enter` acts, `Delete` forgets a saved network |
 | Battery and power | a panel from the bar's battery, shown only where there is one: the level, state and time left, the power draw, each battery's health and cycles, a chart of the charge level and the charge or discharge rate over the last hour, 6 hours, day or week from UPower's history, the power profile (power saver, balanced, performance), and, where the firmware lets Linux set it, a charge limit kept between 85 and 90 % with a switch to charge to 100 % until the next boot; `tess battery` does the same from a terminal | `SUPER + CTRL + ALT + B`; arrows or `j`/`k` move, `←`/`→` change the chart's period, `Enter` picks a profile or switches the limit |
 | Bluetooth | a panel from the bar's Bluetooth icon, shown only where there is an adapter: on or off, the connected and paired devices with their battery, and the ones nearby while it is open; pairs, connects, disconnects and forgets | `SUPER + CTRL + B`; arrows or `j`/`k` move, `Enter` acts, `Delete` or `x` forgets |
+| Weather | current conditions, the next 12 hours and 7 days from Open-Meteo, with the chance of rain and millimetres, in the bar and a panel; a city searched in the panel, or `tess weather location set <city>`, is kept only on the machine, and without one it is the city of the time zone; only Open-Meteo is contacted | `SUPER + CTRL + ALT + W`; `/` searches a city, `r` refreshes |
 | Calendar and clocks | a month calendar with ISO week numbers, opened from either clock in the bar; the arrows (or `h`/`j`/`k`/`l`) move by day and week, `PgUp`/`PgDn` by month and with `Shift` by year, `t` returns to today, `Enter` copies the selected date. Below the clock, the time in the zones added with `tess clock add <zone>`; `Tab` goes to them and `Enter` pins one in the bar, as `tess clock pin <zone>` does | `SUPER + CTRL + ALT + D` |
 | Audio | a panel from the bar's speaker: the output's and the input's volume and mute, the device each uses, and each app's volume; outputs with nothing plugged in are not listed. Sound moves to a screen with speakers (HDMI or DisplayPort) when one is plugged in and back when it goes; `tess audio outputs` lists them | `SUPER + CTRL + A`; arrows or `j`/`k` move, `←`/`→` or `h`/`l` change the volume (`Shift` by 1%), `Enter` mutes or uses the device |
 | Volume and brightness | the media keys change the volume, the microphone, the screen's brightness and the music, even on the lock screen, and a card near the bottom of the screen shows the level for a moment; the wheel over the bar's speaker changes the volume | the volume, mute, microphone, brightness and media keys |
@@ -83,6 +84,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Network | [NetworkManager](https://networkmanager.dev), with [qrencode](https://fukuchi.org/works/qrencode/) and [speedtest-cli](https://github.com/sivel/speedtest-cli); the panel, [Quickshell](https://quickshell.org) | `network`, `bar` | `tess network` drives `nmcli` for the panel |
 | Battery and power | [UPower](https://upower.freedesktop.org) and [power-profiles-daemon](https://gitlab.freedesktop.org/upower/power-profiles-daemon); the panel, [Quickshell](https://quickshell.org) | `battery`, `bar` | the charge limit is `/usr/local/bin/battery-charge-limit`, owned by root, applied by udev whenever a battery appears; sudo lets the user run only its `apply` and `full` without a password. The thresholds are `battery_charge_start` and `battery_charge_stop` |
 | Bluetooth | [BlueZ](https://www.bluez.org); the panel, [Quickshell](https://quickshell.org) | `bluetooth`, `bar` | `bluetoothctl` from a terminal |
+| Weather | [Open-Meteo](https://open-meteo.com)'s forecast and geocoding, through `tess weather`; the panel, [Quickshell](https://quickshell.org) | `weather`, `bar` | the place is kept in `~/.config/tesserarch/weather.json`; refreshed every 15 minutes |
 | Calendar and clocks | [Quickshell](https://quickshell.org); `tess clock`, on Python's `zoneinfo`; [wl-clipboard](https://github.com/bugaevc/wl-clipboard) to copy a date | `calendar`, `bar` | the zones are kept in `~/.config/tesserarch/clocks.json` |
 | Audio panel | [Quickshell](https://quickshell.org), through PipeWire | `bar` | |
 | Sound to a screen's speakers | `tess audio follow`, a user service on `pactl subscribe` | `audio` | choosing another output by hand while the screen stays plugged in is kept |
@@ -180,6 +182,7 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `theme_name` | `catppuccin` (dark, the default) or `catppuccin-latte` (light) |
 | `theme_palette_extra` | colours changed over the theme's palette, as `{accent: "#f5a97f"}` |
 | `calendar_clock_zones`, `calendar_clock_pinned` | the clocks a new machine starts with, as `[{zone: Asia/Tokyo}, {zone: America/New_York, label: NYC}]`, and the zone shown in the bar; a machine that already has its own clocks keeps them |
+| `weather_location` | the place a new machine's weather starts at, as `{name: Lisbon, latitude: 38.72, longitude: -9.14}`; a machine that already has its own keeps it |
 | `greeter_autologin` | `true` logs the user into the desktop at boot, without the login screen |
 | `hyprland_settings_extra` | Hyprland settings merged over the base's `hyprland_settings`, as `{general: {gaps_out: 6}, input: {kb_layout: es}}`: only the keys named change |
 | `hyprland_bindings_extra` | keys for the base's bindings, by their description, as `{Close window: SUPER + Q}`; an empty string removes the binding |
@@ -203,6 +206,9 @@ bind(mainMod .. " + B", "Browser", hl.dsp.exec_cmd("librewolf"))
 tesserarch ships none of these programs: it installs them from Arch's repositories and the AUR,
 each under its own licence, and only writes their configuration.
 
+The weather comes from [Open-Meteo](https://open-meteo.com), whose data is under CC BY 4.0; the
+weather panel names it.
+
 | Program | Licence |
 | --- | --- |
 | Limine | BSD-2-Clause |
@@ -224,6 +230,16 @@ each under its own licence, and only writes their configuration.
 | intel-media-driver | BSD-3-Clause, MIT |
 | nvidia-open | MIT, GPL-2.0-only |
 | linux-firmware, the CPU microcode, nvidia-utils | their vendors' redistribution licences |
+| libnotify, qrencode | LGPL-2.1-or-later |
+| PipeWire | MIT, LGPL-2.1-or-later |
+| WirePlumber, brightnessctl | MIT |
+| playerctl | LGPL-3.0-only |
+| NetworkManager | GPL-2.0-or-later, LGPL-2.1-or-later |
+| speedtest-cli | Apache-2.0 |
+| UPower | GPL-2.0-or-later |
+| power-profiles-daemon | GPL-3.0-only |
+| BlueZ | GPL-2.0-only |
+| wl-clipboard | GPL-3.0-or-later |
 
 Material taken from other projects into this repository, Omarchy's and Catppuccin's, is listed with
 its licence in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

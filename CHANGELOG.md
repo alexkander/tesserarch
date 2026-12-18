@@ -28,3 +28,4 @@ layer pins a version, and a major version tells it the release needs something f
 - A battery and power panel, with power profiles and a charge limit where the firmware allows one.
 - A Bluetooth panel, through BlueZ.
 - A calendar with clocks for other time zones, one of them in the bar.
+- The weather from Open-Meteo, in the bar and a panel.
