@@ -59,47 +59,47 @@ Each piece of the desktop, the program behind it and the role that installs and 
 
 | Piece | Program | Role | Notes |
 | --- | --- | --- | --- |
-| Boot loader | Limine | `snapshots` | its entries come from `limine-mkinitcpio-hook` (AUR): the system, then its snapshots |
-| Initramfs | mkinitcpio | `boot_splash` | the `kms` hook loads the graphics driver early, `plymouth` draws the splash |
-| Disk encryption | LUKS2 with systemd's `sd-encrypt` | — | set up by the Arch install; tesserarch only asks for the passphrase on the splash |
-| Boot splash | Plymouth, with its own `tesserarch` theme | `boot_splash` | the logo on its night colour and the passphrase field; `bgrt` shows the firmware's logo instead |
-| Login screen | greetd and ReGreet, drawn in cage | `greeter` | cage is a one-window compositor for ReGreet; autologin is optional |
-| Compositor and windows | Hyprland, configured in Lua | `hyprland` | windows, workspaces, groups, scratchpad, keybindings, copy and paste; a layer overrides its settings |
-| Desktop portal | xdg-desktop-portal-hyprland | `hyprland` | what apps use to share the screen and open the system's dialogs |
+| Boot loader | [Limine](https://github.com/Limine-Bootloader/Limine) | `snapshots` | its entries come from [`limine-mkinitcpio-hook`](https://gitlab.com/Zesko/limine-entry-tool) (AUR): the system, then its snapshots |
+| Initramfs | [mkinitcpio](https://gitlab.archlinux.org/archlinux/mkinitcpio/mkinitcpio) | `boot_splash` | the `kms` hook loads the graphics driver early, `plymouth` draws the splash |
+| Disk encryption | LUKS2 ([cryptsetup](https://gitlab.com/cryptsetup/cryptsetup)) with [systemd](https://systemd.io)'s `sd-encrypt` | — | set up by the Arch install; tesserarch only asks for the passphrase on the splash |
+| Boot splash | [Plymouth](https://gitlab.freedesktop.org/plymouth/plymouth), with its own `tesserarch` theme | `boot_splash` | the logo on its night colour and the passphrase field; `bgrt` shows the firmware's logo instead |
+| Login screen | [greetd](https://git.sr.ht/~kennylevinsen/greetd) and [ReGreet](https://github.com/rharish101/ReGreet), drawn in [cage](https://github.com/cage-kiosk/cage) | `greeter` | cage is a one-window compositor for ReGreet; autologin is optional |
+| Compositor and windows | [Hyprland](https://hypr.land), configured in Lua | `hyprland` | windows, workspaces, groups, scratchpad, keybindings, copy and paste; a layer overrides its settings |
+| Desktop portal | [xdg-desktop-portal-hyprland](https://github.com/hyprwm/xdg-desktop-portal-hyprland) | `hyprland` | what apps use to share the screen and open the system's dialogs |
 
 ### Terminal and console
 
 | Piece | Program | Role | Notes |
 | --- | --- | --- | --- |
-| Terminal | Alacritty | `dotfiles` | 0.95 opacity, font size 10, the theme's colours |
-| Shell | bash | `dotfiles` | `~/.bash_profile` puts `~/.local/bin` on `PATH` |
-| Console editor | nano | `dotfiles` | `EDITOR` and `VISUAL`, for the shell, systemd's user services and Hyprland |
-| Fonts | Noto and Liberation | `dotfiles` | Liberation Mono in the window groups' tabs |
+| Terminal | [Alacritty](https://alacritty.org) | `dotfiles` | 0.95 opacity, font size 10, the theme's colours |
+| Shell | [Bash](https://www.gnu.org/software/bash/) | `dotfiles` | `~/.bash_profile` puts `~/.local/bin` on `PATH` |
+| Console editor | [GNU nano](https://www.nano-editor.org) | `dotfiles` | `EDITOR` and `VISUAL`, for the shell, systemd's user services and Hyprland |
+| Fonts | [Noto](https://fonts.google.com/noto) and [Liberation](https://github.com/liberationfonts/liberation-fonts) | `dotfiles` | Liberation Mono in the window groups' tabs |
 
 ### Look
 
 | Piece | Program | Role | Notes |
 | --- | --- | --- | --- |
-| Theme | Catppuccin (dark) or Catppuccin Latte (light) | `theme` | one palette for Hyprland's borders and tabs and Alacritty's colours; a layer picks one or changes single colours |
-| Apps' dark mode | gsettings and dconf | `theme` | GTK 3 and 4 and GNOME apps follow the theme's mode |
+| Theme | [Catppuccin](https://catppuccin.com) Mocha (dark) or Latte (light) | `theme` | one palette for Hyprland's borders and tabs and Alacritty's colours; a layer picks one or changes single colours |
+| Apps' dark mode | gsettings ([GLib](https://gitlab.gnome.org/GNOME/glib)) and [dconf](https://gitlab.gnome.org/GNOME/dconf) | `theme` | GTK 3 and 4 and GNOME apps follow the theme's mode |
 
 ### System
 
 | Piece | Program | Role | Notes |
 | --- | --- | --- | --- |
-| Packages | pacman, and yay for the AUR | `packages` | with `base-devel` and `git`; a layer adds its own |
-| Restore points | snapper, snap-pac and limine-snapper-sync | `snapshots` | before and after every pacman transaction and every run, bootable from Limine |
+| Packages | [pacman](https://pacman.archlinux.page), and [yay](https://github.com/Jguer/yay) for the [AUR](https://aur.archlinux.org) | `packages` | with `base-devel` and `git`; a layer adds its own |
+| Restore points | [snapper](http://snapper.io), [snap-pac](https://github.com/wesbarnett/snap-pac) and [limine-snapper-sync](https://gitlab.com/Zesko/limine-snapper-sync) | `snapshots` | before and after every pacman transaction and every run, bootable from Limine |
 | Hardware | the packages the detected devices need | `hardware` | see below |
-| Provisioning | Ansible | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
+| Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
 
-- always: `linux-firmware`, `sof-firmware` (audio), `mesa`, `vulkan-icd-loader`;
-- the CPU's microcode: `intel-ucode` or `amd-ucode`;
-- Intel graphics: `vulkan-intel`, `intel-media-driver`;
-- AMD graphics: `vulkan-radeon`;
-- NVIDIA graphics: `nvidia-open` (`nvidia-open-dkms` and the headers when another kernel is installed),
-  `nvidia-utils`, `libva-nvidia-driver` and their environment variables.
+- always: [`linux-firmware`](https://gitlab.com/kernel-firmware/linux-firmware), [`sof-firmware`](https://www.sofproject.org) (audio), [`mesa`](https://www.mesa3d.org), [`vulkan-icd-loader`](https://github.com/KhronosGroup/Vulkan-Loader);
+- the CPU's microcode: [`intel-ucode`](https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files) or [`amd-ucode`](https://gitlab.com/kernel-firmware/linux-firmware);
+- Intel graphics: `vulkan-intel` (Mesa), [`intel-media-driver`](https://github.com/intel/media-driver);
+- AMD graphics: `vulkan-radeon` (Mesa);
+- NVIDIA graphics: [`nvidia-open`](https://github.com/NVIDIA/open-gpu-kernel-modules) (`nvidia-open-dkms` and the headers when another kernel is installed),
+  [`nvidia-utils`](https://www.nvidia.com/en-us/drivers/unix/), [`libva-nvidia-driver`](https://github.com/elFarto/nvidia-vaapi-driver) and their environment variables.
 
 Not there yet: a bar, an app launcher, notifications, wallpapers, a lock screen, screenshots, and the
 network, audio and Bluetooth panels.
@@ -173,6 +173,34 @@ local bind, mainMod = ...
 hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "auto-right", scale = 1 })
 bind(mainMod .. " + B", "Browser", hl.dsp.exec_cmd("librewolf"))
 ```
+
+## Credits
+
+tesserarch ships none of these programs: it installs them from Arch's repositories and the AUR,
+each under its own licence, and only writes their configuration.
+
+| Program | Licence |
+| --- | --- |
+| Limine | BSD-2-Clause |
+| mkinitcpio, snapper | GPL-2.0-only |
+| cryptsetup, Plymouth, pacman | GPL-2.0-or-later |
+| systemd | LGPL-2.1-or-later, GPL-2.0-or-later |
+| greetd | GPL-3.0-only |
+| ReGreet, Bash, GNU nano, yay, Ansible | GPL-3.0-or-later |
+| snap-pac, limine-snapper-sync, limine-mkinitcpio-hook | GPL |
+| cage, xdg-desktop-portal-hyprland, libva-nvidia-driver, Catppuccin | MIT |
+| Hyprland, sof-firmware | BSD-3-Clause |
+| Alacritty | Apache-2.0 or MIT |
+| Noto, Liberation fonts | SIL Open Font License 1.1 |
+| GLib's gsettings, dconf, gsettings-desktop-schemas | LGPL-2.1-or-later |
+| Mesa, its Vulkan drivers | MIT, BSD-3-Clause |
+| Vulkan loader | Apache-2.0 |
+| intel-media-driver | BSD-3-Clause, MIT |
+| nvidia-open | MIT, GPL-2.0-only |
+| linux-firmware, the CPU microcode, nvidia-utils | their vendors' redistribution licences |
+
+Material taken from other projects into this repository, Omarchy's and Catppuccin's, is listed with
+its licence in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Licence
 
