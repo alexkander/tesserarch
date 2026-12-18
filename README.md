@@ -43,6 +43,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Boot and login | Plymouth's splash with tesserarch's logo, which also asks for the disk's passphrase; then ReGreet's login screen (greetd); autologin optional (see below) | — |
 | Compositor | Hyprland, configured in Lua, started by the login screen | — |
 | Bar | at the bottom of every screen: the five workspaces, the focused one marked and the empty ones dimmed, and the date and time | a click on a workspace goes to it |
+| Wallpaper | random the first time, then the last one chosen; stylised versions of the author's photos (CC BY 4.0), drawn by Quickshell with a fade between them | `SUPER + CTRL + SPACE` for the next one |
 | Terminal | Alacritty, slightly translucent | `SUPER + RETURN` |
 | Windows | tiled, `SUPER + T` floats one, `SUPER + W` closes it, `SUPER + ESCAPE` leaves Hyprland | arrows with `SUPER` move the focus |
 | Workspaces | five, and a scratchpad | `SUPER + 1`…`5`; `SUPER + SHIFT + 1`…`5` moves the window; `SUPER + S` the scratchpad |
@@ -67,6 +68,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Login screen | [greetd](https://git.sr.ht/~kennylevinsen/greetd) and [ReGreet](https://github.com/rharish101/ReGreet), drawn in [cage](https://github.com/cage-kiosk/cage) | `greeter` | cage is a one-window compositor for ReGreet; autologin is optional |
 | Compositor and windows | [Hyprland](https://hypr.land), configured in Lua | `hyprland` | windows, workspaces, groups, scratchpad, keybindings, copy and paste; a layer overrides its settings |
 | Bar | [Quickshell](https://quickshell.org) | `bar` | drawn in QML; it reaches the compositor only through `Compositor.qml`, so another compositor needs one backend file |
+| Wallpaper | [Quickshell](https://quickshell.org) | `wallpapers`, `bar` | the images go to `~/.local/share/wallpapers`, where any added by hand join them; the choice is kept in `~/.local/state/wallpaper` |
 | Desktop portal | [xdg-desktop-portal-hyprland](https://github.com/hyprwm/xdg-desktop-portal-hyprland) | `hyprland` | what apps use to share the screen and open the system's dialogs |
 
 ### Terminal and console
@@ -103,7 +105,7 @@ The `hardware` role installs, from what it finds:
 - NVIDIA graphics: [`nvidia-open`](https://github.com/NVIDIA/open-gpu-kernel-modules) (`nvidia-open-dkms` and the headers when another kernel is installed),
   [`nvidia-utils`](https://www.nvidia.com/en-us/drivers/unix/), [`libva-nvidia-driver`](https://github.com/elFarto/nvidia-vaapi-driver) and their environment variables.
 
-Not there yet: an app launcher, notifications, wallpapers, a lock screen, screenshots, and the
+Not there yet: an app launcher, notifications, a lock screen, screenshots, and the
 network, audio and Bluetooth panels.
 
 ## Restore points
@@ -207,4 +209,5 @@ its licence in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE).
+The code is under the [MIT licence](LICENSE). The wallpapers are under
+[CC BY 4.0](roles/wallpapers/LICENSE).

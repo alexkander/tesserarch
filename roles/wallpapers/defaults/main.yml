@@ -1,0 +1,2 @@
+---
+wallpapers_dir: "{{ ansible_facts.env.HOME }}/.local/share/wallpapers"

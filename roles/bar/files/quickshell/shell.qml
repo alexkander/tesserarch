@@ -15,6 +15,10 @@ ShellRoot {
     id: compositor
   }
 
+  Wallpaper {
+    theme: theme
+  }
+
   SystemClock {
     id: clock
     precision: SystemClock.Minutes

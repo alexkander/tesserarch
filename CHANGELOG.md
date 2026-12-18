@@ -17,3 +17,4 @@ layer pins a version, and a major version tells it the release needs something f
   screen through greetd, with autologin as an option.
 - The Catppuccin theme, dark or light, from one palette a layer can change.
 - A bar on every screen, drawn by Quickshell: the workspaces and the clock.
+- Wallpapers, drawn by Quickshell with a fade, and a key for the next one.

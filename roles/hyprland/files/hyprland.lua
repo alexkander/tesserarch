@@ -93,6 +93,7 @@ end
 bind(mainMod .. " + RETURN", "Terminal", hl.dsp.exec_cmd(terminal))
 bind(mainMod .. " + W", "Close window", hl.dsp.window.close())
 bind(mainMod .. " + ESCAPE", "Exit Hyprland", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
+bind(mainMod .. " + CTRL + SPACE", "Next wallpaper", hl.dsp.exec_cmd("quickshell ipc call wallpaper next"))
 bind(mainMod .. " + C", "Copy", inAppOrTerminal(sendKeys("CTRL", "C"), sendKeys("CTRL SHIFT", "C")))
 bind(mainMod .. " + V", "Paste", inAppOrTerminal(sendKeys("CTRL", "V"), sendKeys("CTRL SHIFT", "V")))
 bind(mainMod .. " + X", "Cut", sendKeys("CTRL", "X"))
@@ -134,6 +135,9 @@ bind(mainMod .. " + mouse_up",   "Previous workspace", hl.dsp.focus({ workspace 
 
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+-- Quickshell fades between wallpapers itself; Hyprland's layer fade would add a second one on each Quickshell start.
+hl.layer_rule({ match = { namespace = "^wallpaper$" }, no_anim = true, animation = "none" })
 
 hl.window_rule({
     name  = "tag-terminals",
