@@ -1,0 +1,41 @@
+---
+- name: Install Plymouth, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [boot_splash]
+  vars:
+    packages_pacman_wanted: "{{ boot_splash_pacman }}"
+  tags: [boot_splash]
+
+- name: Install tesserarch's splash theme
+  ansible.builtin.copy:
+    src: tesserarch/
+    dest: /usr/share/plymouth/themes/tesserarch/
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+  become: true
+  notify: Rebuild the initramfs and boot entries
+  tags: [boot_splash]
+
+- name: Use the chosen splash theme
+  community.general.ini_file:
+    path: /etc/plymouth/plymouthd.conf
+    section: Daemon
+    option: Theme
+    value: "{{ boot_splash_theme }}"
+    no_extra_spaces: true
+    mode: "0644"
+  become: true
+  notify: Rebuild the initramfs and boot entries
+  tags: [boot_splash]
+
+- name: Start Plymouth from the initramfs and hide the boot messages, with mkinitcpio
+  ansible.builtin.include_tasks:
+    file: mkinitcpio.yml
+    apply:
+      tags: [boot_splash]
+  tags: [boot_splash]

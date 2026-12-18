@@ -11,6 +11,14 @@ hl.on("hyprland.start", function ()
   hl.exec_cmd("$HOME/.config/hypr/scripts/vm-modeset-fix")
 end)
 
+-- The login screen starts Hyprland without a login shell, so ~/.bash_profile never sets these.
+local home = os.getenv("HOME")
+if not (os.getenv("PATH") or ""):find(home .. "/.local/bin", 1, true) then
+    hl.env("PATH", home .. "/.local/bin:" .. (os.getenv("PATH") or ""))
+end
+hl.env("EDITOR", "nano")
+hl.env("VISUAL", "nano")
+
 local settings = dofile(os.getenv("HOME") .. "/.config/hypr/settings.lua")
 
 hl.curve("easeOutQuint",   { type = "bezier", points = { {0.23, 1},    {0.32, 1}    } })

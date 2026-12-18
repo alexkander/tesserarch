@@ -1,0 +1,111 @@
+Window.SetBackgroundTopColor(0.082, 0.047, 0.184);
+Window.SetBackgroundBottomColor(0.082, 0.047, 0.184);
+
+screen.x = Window.GetX();
+screen.y = Window.GetY();
+screen.width = Window.GetWidth();
+screen.height = Window.GetHeight();
+unit = Math.Min(screen.width, screen.height) / 1080;
+
+text.font = "Sans " + Math.Int(16 * unit);
+text.red = 0.906;
+text.green = 0.765;
+text.blue = 0.918;
+
+logo.size = Math.Int(300 * unit);
+logo.sprite = Sprite(Image("logo.png").Scale(logo.size, logo.size));
+logo.x = screen.x + (screen.width - logo.size) / 2;
+logo.y = screen.y + (screen.height - logo.size) / 2 - Math.Int(60 * unit);
+logo.sprite.SetPosition(logo.x, logo.y, 10);
+logo.opacity = 0;
+logo.sprite.SetOpacity(logo.opacity);
+
+entry.width = Math.Int(360 * unit);
+entry.height = Math.Int(44 * unit);
+entry.x = screen.x + (screen.width - entry.width) / 2;
+entry.y = logo.y + logo.size + Math.Int(70 * unit);
+entry.sprite = Sprite(Image("entry.png").Scale(entry.width, entry.height));
+entry.sprite.SetPosition(entry.x, entry.y, 20);
+entry.sprite.SetOpacity(0);
+
+bullet.size = Math.Int(12 * unit);
+bullet.gap = Math.Int(8 * unit);
+bullet.image = Image("bullet.png").Scale(bullet.size, bullet.size);
+bullet.most = Math.Int((entry.width - 32 * unit) / (bullet.size + bullet.gap));
+
+prompt.sprite = Sprite();
+answer.sprite = Sprite();
+message.sprite = Sprite();
+
+fun show_text (sprite, words, y) {
+  image = Image.Text(words, text.red, text.green, text.blue, 1, text.font);
+  sprite.SetImage(image);
+  sprite.SetPosition(screen.x + (screen.width - image.GetWidth()) / 2, y, 30);
+  sprite.SetOpacity(1);
+  return image;
+}
+
+fun show_prompt (words) {
+  entry.sprite.SetOpacity(1);
+  if (words) {
+    image = Image.Text(words, text.red, text.green, text.blue, 1, text.font);
+    show_text(prompt.sprite, words, entry.y - image.GetHeight() - Math.Int(14 * unit));
+  }
+  else
+    prompt.sprite.SetOpacity(0);
+}
+
+fun hide_bullets (from) {
+  for (i = from; bullets[i]; i++)
+    bullets[i].SetOpacity(0);
+}
+
+fun display_password_callback (words, count) {
+  show_prompt(words);
+  answer.sprite.SetOpacity(0);
+  shown = Math.Min(count, bullet.most);
+  row = shown * (bullet.size + bullet.gap) - bullet.gap;
+  left = entry.x + (entry.width - row) / 2;
+  for (i = 0; i < shown; i++) {
+    if (!bullets[i])
+      global.bullets[i] = Sprite(bullet.image);
+    bullets[i].SetPosition(left + i * (bullet.size + bullet.gap), entry.y + (entry.height - bullet.size) / 2, 40);
+    bullets[i].SetOpacity(1);
+  }
+  hide_bullets(shown);
+}
+
+fun display_question_callback (words, typed) {
+  show_prompt(words);
+  hide_bullets(0);
+  if (typed) {
+    image = Image.Text(typed, text.red, text.green, text.blue, 1, text.font);
+    show_text(answer.sprite, typed, entry.y + (entry.height - image.GetHeight()) / 2);
+  }
+  else
+    answer.sprite.SetOpacity(0);
+}
+
+fun display_normal_callback () {
+  entry.sprite.SetOpacity(0);
+  prompt.sprite.SetOpacity(0);
+  answer.sprite.SetOpacity(0);
+  hide_bullets(0);
+}
+
+fun message_callback (words) {
+  show_text(message.sprite, words, screen.y + screen.height - Math.Int(90 * unit));
+}
+
+fun refresh_callback () {
+  if (logo.opacity < 1) {
+    global.logo.opacity = Math.Min(1, logo.opacity + 0.04);
+    logo.sprite.SetOpacity(logo.opacity);
+  }
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayQuestionFunction(display_question_callback);
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+Plymouth.SetMessageFunction(message_callback);
+Plymouth.SetRefreshFunction(refresh_callback);

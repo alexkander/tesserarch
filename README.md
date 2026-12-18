@@ -34,7 +34,8 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Piece | Choice | Key |
 | --- | --- | --- |
 | Drivers | found by the bootstrap from the PCI graphics controllers and the CPU, nothing to choose: firmware (`linux-firmware`, `sof-firmware`), the CPU's microcode, Mesa's Vulkan and video drivers for Intel or AMD, and for an NVIDIA GPU from Turing on the open driver (`nvidia-open`, or `nvidia-open-dkms` with the headers when another kernel is installed) with its video decoding. On a laptop where NVIDIA is not the only GPU, the integrated one keeps driving the desktop | — |
-| Compositor | Hyprland, configured in Lua; the session starts on tty1 after logging in | — |
+| Boot and login | Plymouth's splash with tesserarch's logo, which also asks for the disk's passphrase; then ReGreet's login screen (greetd); autologin optional (see below) | — |
+| Compositor | Hyprland, configured in Lua, started by the login screen | — |
 | Terminal | Alacritty, slightly translucent | `SUPER + RETURN` |
 | Windows | tiled, `SUPER + T` floats one, `SUPER + W` closes it, `SUPER + ESCAPE` leaves Hyprland | arrows with `SUPER` move the focus |
 | Workspaces | five, and a scratchpad | `SUPER + 1`…`5`; `SUPER + SHIFT + 1`…`5` moves the window; `SUPER + S` the scratchpad |
@@ -64,6 +65,26 @@ with (limine-snapper-sync). To go back: boot the snapshot, check it works, then 
 `limine-snapper-restore`, or accept the notification it shows. `snapper -c root list` lists them;
 `limine-snapper-list` shows those in the boot menu.
 
+## Boot and login screen
+
+Two roles replace the text a boot shows with screens:
+
+- `boot_splash` puts Plymouth in the initramfs, right after `systemd` (or `udev`), so it is up
+  before an encrypted disk asks for its passphrase and draws that prompt; `kms` loads the graphics
+  driver early for it. The theme is tesserarch's own, the logo on its night colour with a passphrase
+  field to match; `boot_splash_theme` picks another, such as `bgrt` for the firmware's logo. `quiet splash` go into
+  `/etc/kernel/cmdline`, which the Limine hook reads; a machine without that file is told to add
+  them where its boot loader keeps the command line.
+- `greeter` makes greetd the login on tty1, drawing ReGreet in cage; it remembers the last user and
+  session. No login shell runs there, so Hyprland sets `PATH` and `EDITOR` itself in
+  `hyprland.lua`. With `greeter_autologin: true`, greetd logs the user straight into the desktop
+  instead, at boot only: logging out brings the login screen.
+
+Both take effect at the next boot: greetd is enabled, not started, as starting it would take tty1
+from the running session. If the login screen fails, `CTRL + ALT + F2` gives a text login, where
+`sudo systemctl disable greetd` brings tty1's back, and logging in there starts the desktop; a
+snapshot from Limine's menu also undoes it.
+
 ## Your own layer
 
 A layer adds to the base through variables, so the base's own values stay as they are:
@@ -73,6 +94,7 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `packages_pacman_extra`, `packages_aur_extra` | packages installed after the base's own |
 | `packages_aur_nocheck` | AUR packages built without running their tests |
 | `dotfiles_overlay_dirs` | directories copied over the dotfiles, in order: a file at the same path replaces the base's |
+| `greeter_autologin` | `true` logs the user into the desktop at boot, without the login screen |
 | `hyprland_settings_extra` | Hyprland settings merged over the base's `hyprland_settings`, as `{general: {gaps_out: 6}, input: {kb_layout: es}}`: only the keys named change |
 | `hyprland_bindings_extra` | keys for the base's bindings, by their description, as `{Close window: SUPER + Q}`; an empty string removes the binding |
 

@@ -1,0 +1,5 @@
+---
+greeter_pacman: [greetd, greetd-regreet, cage]
+greeter_autologin: false
+greeter_autologin_user: "{{ ansible_facts.user_id }}"
+greeter_session: "{{ ansible_facts.env.HOME }}/.local/bin/start-desktop"

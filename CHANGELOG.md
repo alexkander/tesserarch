@@ -13,3 +13,5 @@ layer pins a version, and a major version tells it the release needs something f
   hourly ones, all bootable from Limine's menu.
 - The desktop: Hyprland with its window, workspace, group and copy-and-paste keys, Alacritty, and
   the dotfiles, which a layer extends with overlay directories.
+- Boot and login: Plymouth's splash with tesserarch's logo, which also asks for the disk's passphrase, and ReGreet's login
+  screen through greetd, with autologin as an option.

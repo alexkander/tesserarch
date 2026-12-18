@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=tesserarch
+Description=The tesserarch logo on its night colour, with its own passphrase prompt
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/tesserarch
+ScriptFile=/usr/share/plymouth/themes/tesserarch/tesserarch.script

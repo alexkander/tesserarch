@@ -1,0 +1,44 @@
+---
+# Plymouth must start before the disk asks for its passphrase, so it goes right after systemd or udev.
+- name: Start Plymouth early in the initramfs
+  ansible.builtin.replace:
+    path: /etc/mkinitcpio.conf
+    regexp: '^(HOOKS=\((?!.*\bplymouth\b).*?\b(systemd|udev))\b'
+    replace: '\1 plymouth'
+  become: true
+  notify: Rebuild the initramfs and boot entries
+
+- name: Load the graphics driver in the initramfs
+  ansible.builtin.replace:
+    path: /etc/mkinitcpio.conf
+    regexp: '^(HOOKS=\((?!.*\bkms\b).*?\bmodconf)\b'
+    replace: '\1 kms'
+  become: true
+  notify: Rebuild the initramfs and boot entries
+
+- name: Read the kernel command line for new boot entries
+  ansible.builtin.slurp:
+    src: "{{ boot_splash_kernel_cmdline }}"
+  register: boot_splash_cmdline
+  failed_when: false
+  become: true
+
+- name: Hide the boot messages behind the splash
+  ansible.builtin.copy:
+    dest: "{{ boot_splash_kernel_cmdline }}"
+    content: "{{ (boot_splash_words + (boot_splash_cmdline_words | reject('in', boot_splash_words) | list)) | join(' ') }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    boot_splash_words: "{{ (boot_splash_cmdline.content | b64decode).split() }}"
+  become: true
+  when: boot_splash_cmdline.content is defined
+  notify: Rebuild the initramfs and boot entries
+
+- name: Say where quiet and splash go when there is no kernel command line file
+  ansible.builtin.debug:
+    msg: >-
+      {{ boot_splash_kernel_cmdline }} does not exist, so the boot loader keeps its own kernel command
+      line: add {{ boot_splash_cmdline_words | join(' ') }} there for the splash to show.
+  when: boot_splash_cmdline.content is not defined

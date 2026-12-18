@@ -1,0 +1,5 @@
+---
+boot_splash_pacman: [plymouth]
+boot_splash_theme: tesserarch
+boot_splash_cmdline_words: [quiet, splash]
+boot_splash_kernel_cmdline: /etc/kernel/cmdline

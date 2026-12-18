@@ -1,0 +1,5 @@
+---
+- name: Rebuild the initramfs and boot entries
+  ansible.builtin.shell: if command -v limine-update >/dev/null; then limine-update; else mkinitcpio -P; fi
+  become: true
+  changed_when: true

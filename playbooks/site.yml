@@ -23,6 +23,10 @@
       tags: [dotfiles]
     - role: alexkander.tesserarch.hyprland
       tags: [hyprland]
+    - role: alexkander.tesserarch.boot_splash
+      tags: [boot_splash]
+    - role: alexkander.tesserarch.greeter
+      tags: [greeter]
   post_tasks:
     - name: Close the snapshot pair of this run
       ansible.builtin.include_role:
