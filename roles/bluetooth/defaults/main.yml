@@ -1,0 +1,2 @@
+---
+bluetooth_pacman: [bluez, bluez-utils]

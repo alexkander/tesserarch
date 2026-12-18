@@ -47,6 +47,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Menu | apps, keybindings and the system's actions (suspend, log out, reboot, shut down), searched as one list | `SUPER + ALT + SPACE`; arrows or `j`/`k` move, `→` or `Enter` opens, `←` goes back |
 | Network | a panel from the bar's Wi-Fi icon: the connection, ping, traffic, IP address and gateway, the DNS provider (DHCP, Cloudflare, Google or your own), Wi-Fi on or off, the known and nearby networks, a QR code that shares the Wi-Fi, and a speed test; `tess network` does the same from a terminal | `SUPER + CTRL + N`; arrows or `h`/`j`/`k`/`l` move, `Enter` acts, `Delete` forgets a saved network |
 | Battery and power | a panel from the bar's battery, shown only where there is one: the level, state and time left, the power draw, each battery's health and cycles, a chart of the charge level and the charge or discharge rate over the last hour, 6 hours, day or week from UPower's history, the power profile (power saver, balanced, performance), and, where the firmware lets Linux set it, a charge limit kept between 85 and 90 % with a switch to charge to 100 % until the next boot; `tess battery` does the same from a terminal | `SUPER + CTRL + ALT + B`; arrows or `j`/`k` move, `←`/`→` change the chart's period, `Enter` picks a profile or switches the limit |
+| Bluetooth | a panel from the bar's Bluetooth icon, shown only where there is an adapter: on or off, the connected and paired devices with their battery, and the ones nearby while it is open; pairs, connects, disconnects and forgets | `SUPER + CTRL + B`; arrows or `j`/`k` move, `Enter` acts, `Delete` or `x` forgets |
 | Audio | a panel from the bar's speaker: the output's and the input's volume and mute, the device each uses, and each app's volume; outputs with nothing plugged in are not listed. Sound moves to a screen with speakers (HDMI or DisplayPort) when one is plugged in and back when it goes; `tess audio outputs` lists them | `SUPER + CTRL + A`; arrows or `j`/`k` move, `←`/`→` or `h`/`l` change the volume (`Shift` by 1%), `Enter` mutes or uses the device |
 | Volume and brightness | the media keys change the volume, the microphone, the screen's brightness and the music, even on the lock screen, and a card near the bottom of the screen shows the level for a moment; the wheel over the bar's speaker changes the volume | the volume, mute, microphone, brightness and media keys |
 | Notifications | pop-ups at the top right, a history kept across restarts behind the bar's bell, which counts the unread, and do not disturb; a critical one stays until closed and shows even in do not disturb | `SUPER + SHIFT + ALT + COMMA` for the history, where arrows or `j`/`k` move, `Enter` opens the notification's app and `Delete` or `x` removes it; `SUPER + CTRL + ALT + COMMA` for do not disturb |
@@ -80,6 +81,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Commands | `tess`, which runs `~/.local/lib/tess/<name>` as `tess <name>`; each role adds its own | `dotfiles` | `tess` alone lists them |
 | Network | [NetworkManager](https://networkmanager.dev), with [qrencode](https://fukuchi.org/works/qrencode/) and [speedtest-cli](https://github.com/sivel/speedtest-cli); the panel, [Quickshell](https://quickshell.org) | `network`, `bar` | `tess network` drives `nmcli` for the panel |
 | Battery and power | [UPower](https://upower.freedesktop.org) and [power-profiles-daemon](https://gitlab.freedesktop.org/upower/power-profiles-daemon); the panel, [Quickshell](https://quickshell.org) | `battery`, `bar` | the charge limit is `/usr/local/bin/battery-charge-limit`, owned by root, applied by udev whenever a battery appears; sudo lets the user run only its `apply` and `full` without a password. The thresholds are `battery_charge_start` and `battery_charge_stop` |
+| Bluetooth | [BlueZ](https://www.bluez.org); the panel, [Quickshell](https://quickshell.org) | `bluetooth`, `bar` | `bluetoothctl` from a terminal |
 | Audio panel | [Quickshell](https://quickshell.org), through PipeWire | `bar` | |
 | Sound to a screen's speakers | `tess audio follow`, a user service on `pactl subscribe` | `audio` | choosing another output by hand while the screen stays plugged in is kept |
 | Media and brightness keys | `wpctl` (WirePlumber), [brightnessctl](https://github.com/Hummer12007/brightnessctl) and [playerctl](https://github.com/altdesktop/playerctl); the indicator and the speaker, [Quickshell](https://quickshell.org) | `audio`, `hyprland`, `bar` | brightness steps on a curve, finer when dim |
@@ -121,8 +123,7 @@ The `hardware` role installs, from what it finds:
 - NVIDIA graphics: [`nvidia-open`](https://github.com/NVIDIA/open-gpu-kernel-modules) (`nvidia-open-dkms` and the headers when another kernel is installed),
   [`nvidia-utils`](https://www.nvidia.com/en-us/drivers/unix/), [`libva-nvidia-driver`](https://github.com/elFarto/nvidia-vaapi-driver) and their environment variables.
 
-Not there yet: a lock screen, screenshots, and the
-Bluetooth panel.
+Not there yet: a lock screen and screenshots.
 
 ## Restore points
 

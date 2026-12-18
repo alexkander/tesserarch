@@ -1,0 +1,18 @@
+---
+- name: Install BlueZ and its command-line tools, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [bluetooth]
+  vars:
+    packages_pacman_wanted: "{{ bluetooth_pacman }}"
+  tags: [bluetooth]
+
+- name: Start Bluetooth now and at every boot
+  ansible.builtin.systemd_service:
+    name: bluetooth.service
+    enabled: true
+    state: started
+  become: true
+  tags: [bluetooth]

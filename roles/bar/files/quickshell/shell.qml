@@ -54,6 +54,13 @@ ShellRoot {
     compositor: compositor
   }
 
+  Bluetooth {
+    id: bluetooth
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 14 })
+    compositor: compositor
+  }
+
   Notifications {
     id: notifications
     theme: theme
@@ -193,6 +200,25 @@ ShellRoot {
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
               onClicked: network.toggle()
+            }
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !!bluetooth.adapter
+            color: bluetooth.active ? theme.accent : theme.foreground
+            opacity: bluetoothMouse.containsMouse || bluetooth.open ? 1 : bluetooth.powered ? 0.85 : 0.5
+            font.family: "Font Awesome 7 Brands"
+            font.pixelSize: 12
+            text: "\uf294"
+
+            MouseArea {
+              id: bluetoothMouse
+              anchors.fill: parent
+              anchors.margins: -4
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: bluetooth.toggle()
             }
           }
 
