@@ -29,3 +29,4 @@ layer pins a version, and a major version tells it the release needs something f
 - A Bluetooth panel, through BlueZ.
 - A calendar with clocks for other time zones, one of them in the bar.
 - The weather from Open-Meteo, in the bar and a panel.
+- A lock screen, a screensaver, idle steps that lock and suspend, and a night light, in one panel.

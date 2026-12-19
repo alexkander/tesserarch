@@ -1,0 +1,21 @@
+---
+- name: Create the tess command directory
+  ansible.builtin.file:
+    path: "{{ night_light_tess_dir }}"
+    state: directory
+    mode: "0755"
+  tags: [night_light]
+
+- name: Install tess night
+  ansible.builtin.copy:
+    src: night
+    dest: "{{ night_light_tess_dir }}/night"
+    mode: "0755"
+  tags: [night_light]
+
+- name: Set up the night light for Hyprland
+  ansible.builtin.include_tasks:
+    file: hyprland.yml
+    apply:
+      tags: [night_light]
+  tags: [night_light]

@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+SETTINGS = CONFIG / "tesserarch" / "idle.json"
+HYPRIDLE = CONFIG / "hypr" / "hypridle.conf"
+STEPS = ("screensaver", "lock", "suspend")
+DEFAULTS = {"screensaver": 5, "lock": 10, "suspend": 30}
+ACTIONS = {
+    "screensaver": ("quickshell ipc call screensaver start", "quickshell ipc call screensaver stop"),
+    "lock": ("loginctl lock-session", None),
+    "suspend": ("systemctl suspend", None),
+}
+SUMMARY = "What this machine does when left idle: a screensaver, then the lock, then suspend."
+DETAILS = """\
+    tess idle status                       the minutes of each step, as JSON
+    tess idle set <step> <minutes>         screensaver, lock or suspend; 0 turns the step off
+    tess idle apply                        write ~/.config/hypr/hypridle.conf and restart hypridle
+
+Each step counts from the moment the machine went idle, so lock after 10 means 5 minutes after a
+screensaver at 5. Suspending always locks first. Staying awake is the bar's coffee panel, which
+holds an idle inhibitor until it is turned off or the session ends. The settings are kept in
+~/.config/tesserarch/idle.json.
+"""
+
+
+def settings():
+    try:
+        saved = json.loads(SETTINGS.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        saved = {}
+    return {step: max(0, int(saved.get(step, DEFAULTS[step]))) for step in STEPS}
+
+
+def config(values):
+    lines = [
+        "general {",
+        "    lock_cmd = pidof hyprlock || hyprlock",
+        "    before_sleep_cmd = loginctl lock-session",
+        "    inhibit_sleep = 3",
+        "}",
+    ]
+    for step in STEPS:
+        if not values[step]:
+            continue
+        start, resume = ACTIONS[step]
+        lines += ["", "listener {", f"    timeout = {values[step] * 60}", f"    on-timeout = {start}"]
+        if resume:
+            lines.append(f"    on-resume = {resume}")
+        lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def apply(values, quiet=False):
+    HYPRIDLE.parent.mkdir(parents=True, exist_ok=True)
+    text = config(values)
+    changed = not HYPRIDLE.exists() or HYPRIDLE.read_text() != text
+    if changed:
+        HYPRIDLE.write_text(text)
+        for verb in ("reset-failed", "restart"):
+            subprocess.run(["systemctl", "--user", verb, "hypridle.service"], capture_output=True)
+    if not quiet or changed:
+        print("hypridle.conf " + ("written" if changed else "unchanged"))
+
+
+def minutes(text):
+    if not text.isdigit() or int(text) > 1440:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number of minutes from 0 to 1440")
+    return int(text)
+
+
+def status(args):
+    print(json.dumps(settings()))
+
+
+def set_step(args):
+    values = settings()
+    values[args.step] = args.minutes
+    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    SETTINGS.write_text(json.dumps(values, indent=2) + "\n")
+    apply(values, quiet=True)
+    print(json.dumps(values))
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="tess idle", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", required=True)
+    verbs.add_parser("status", help="the minutes of each step")
+    verb = verbs.add_parser("set", help="change one step")
+    verb.add_argument("step", choices=STEPS)
+    verb.add_argument("minutes", type=minutes)
+    verb = verbs.add_parser("apply", help="write the hypridle configuration")
+    verb.add_argument("--quiet", action="store_true", help="print only when it changes")
+    args = parser.parse_args()
+    if args.verb == "apply":
+        apply(settings(), args.quiet)
+    else:
+        {"status": status, "set": set_step}[args.verb](args)
+
+
+if __name__ == "__main__":
+    main()

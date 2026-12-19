@@ -1,0 +1,45 @@
+---
+- name: Install hyprsunset, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [night_light]
+  vars:
+    packages_pacman_wanted: "{{ night_light_hyprland_pacman }}"
+
+- name: Write the night light schedule for hyprsunset
+  ansible.builtin.command: "{{ night_light_tess_dir }}/night apply --quiet"
+  register: night_light_apply
+  changed_when: night_light_apply.stdout | length > 0
+
+- name: Create the hyprsunset drop-in directory
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/hyprsunset.service.d"
+    state: directory
+    mode: "0755"
+
+- name: Let hyprsunset restart as often as its settings change
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/hyprsunset.service.d/no-start-limit.conf"
+    content: |
+      [Unit]
+      StartLimitIntervalSec=0
+    mode: "0644"
+  notify: Reload the user units
+
+- name: Apply the drop-in before starting hyprsunset
+  ansible.builtin.meta: flush_handlers
+
+- name: Run hyprsunset in every graphical session
+  ansible.builtin.systemd_service:
+    name: hyprsunset.service
+    scope: user
+    enabled: true
+
+- name: Start hyprsunset in the running session
+  ansible.builtin.systemd_service:
+    name: hyprsunset.service
+    scope: user
+    state: started
+  failed_when: false

@@ -44,12 +44,14 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Compositor | Hyprland, configured in Lua, started by the login screen | — |
 | Bar | at the bottom of every screen: the five workspaces, the focused one marked and the empty ones dimmed, and the date and time | a click on a workspace goes to it |
 | App launcher | a grid of the installed apps with a search field; `?` in front of the search lists the keybindings instead (all but the keys that carry their own symbol, such as volume and brightness), and `Enter` runs the selected one. The tesserarch logo at the left of the bar opens it too | `SUPER + SPACE`; `SUPER + K` for the keybindings; arrows or `Tab` move, `Enter` opens, `Esc` closes |
-| Menu | apps, keybindings and the system's actions (suspend, log out, reboot, shut down), searched as one list | `SUPER + ALT + SPACE`; arrows or `j`/`k` move, `→` or `Enter` opens, `←` goes back |
+| Menu | apps, keybindings and the system's actions (lock, suspend, log out, reboot, shut down), searched as one list | `SUPER + ALT + SPACE`; arrows or `j`/`k` move, `→` or `Enter` opens, `←` goes back |
 | Network | a panel from the bar's Wi-Fi icon: the connection, ping, traffic, IP address and gateway, the DNS provider (DHCP, Cloudflare, Google or your own), Wi-Fi on or off, the known and nearby networks, a QR code that shares the Wi-Fi, and a speed test; `tess network` does the same from a terminal | `SUPER + CTRL + N`; arrows or `h`/`j`/`k`/`l` move, `Enter` acts, `Delete` forgets a saved network |
 | Battery and power | a panel from the bar's battery, shown only where there is one: the level, state and time left, the power draw, each battery's health and cycles, a chart of the charge level and the charge or discharge rate over the last hour, 6 hours, day or week from UPower's history, the power profile (power saver, balanced, performance), and, where the firmware lets Linux set it, a charge limit kept between 85 and 90 % with a switch to charge to 100 % until the next boot; `tess battery` does the same from a terminal | `SUPER + CTRL + ALT + B`; arrows or `j`/`k` move, `←`/`→` change the chart's period, `Enter` picks a profile or switches the limit |
 | Bluetooth | a panel from the bar's Bluetooth icon, shown only where there is an adapter: on or off, the connected and paired devices with their battery, and the ones nearby while it is open; pairs, connects, disconnects and forgets | `SUPER + CTRL + B`; arrows or `j`/`k` move, `Enter` acts, `Delete` or `x` forgets |
 | Weather | current conditions, the next 12 hours and 7 days from Open-Meteo, with the chance of rain and millimetres, in the bar and a panel; a city searched in the panel, or `tess weather location set <city>`, is kept only on the machine, and without one it is the city of the time zone; only Open-Meteo is contacted | `SUPER + CTRL + ALT + W`; `/` searches a city, `r` refreshes |
 | Calendar and clocks | a month calendar with ISO week numbers, opened from either clock in the bar; the arrows (or `h`/`j`/`k`/`l`) move by day and week, `PgUp`/`PgDn` by month and with `Shift` by year, `t` returns to today, `Enter` copies the selected date. Below the clock, the time in the zones added with `tess clock add <zone>`; `Tab` goes to them and `Enter` pins one in the bar, as `tess clock pin <zone>` does | `SUPER + CTRL + ALT + D` |
+| Idle and lock | the bar's mug opens the idle panel: *Stay awake* (off at every login) and the minutes before a screensaver (the wallpaper and a wandering clock), the lock (hyprlock) and suspend, each of which can be turned off; suspending always locks first | `SUPER + CTRL + ALT + C` the panel; `SUPER + CTRL + L` locks; arrows or `j`/`k` move, `←`/`→` or `h`/`l` change a time, `Enter` switches *Stay awake* |
+| Night light | off until turned on; in the same panel, a warmer screen (hyprsunset) between two times of day, changed by half hours, and its warmth | the idle panel; `tess night on`, `off`, `set start|end <HH:MM>`, `set temperature <kelvin>` |
 | Audio | a panel from the bar's speaker: the output's and the input's volume and mute, the device each uses, and each app's volume; outputs with nothing plugged in are not listed. Sound moves to a screen with speakers (HDMI or DisplayPort) when one is plugged in and back when it goes; `tess audio outputs` lists them | `SUPER + CTRL + A`; arrows or `j`/`k` move, `←`/`→` or `h`/`l` change the volume (`Shift` by 1%), `Enter` mutes or uses the device |
 | Volume and brightness | the media keys change the volume, the microphone, the screen's brightness and the music, even on the lock screen, and a card near the bottom of the screen shows the level for a moment; the wheel over the bar's speaker changes the volume | the volume, mute, microphone, brightness and media keys |
 | Notifications | pop-ups at the top right, a history kept across restarts behind the bar's bell, which counts the unread, and do not disturb; a critical one stays until closed and shows even in do not disturb | `SUPER + SHIFT + ALT + COMMA` for the history, where arrows or `j`/`k` move, `Enter` opens the notification's app and `Delete` or `x` removes it; `SUPER + CTRL + ALT + COMMA` for do not disturb |
@@ -86,6 +88,9 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Bluetooth | [BlueZ](https://www.bluez.org); the panel, [Quickshell](https://quickshell.org) | `bluetooth`, `bar` | `bluetoothctl` from a terminal |
 | Weather | [Open-Meteo](https://open-meteo.com)'s forecast and geocoding, through `tess weather`; the panel, [Quickshell](https://quickshell.org) | `weather`, `bar` | the place is kept in `~/.config/tesserarch/weather.json`; refreshed every 15 minutes |
 | Calendar and clocks | [Quickshell](https://quickshell.org); `tess clock`, on Python's `zoneinfo`; [wl-clipboard](https://github.com/bugaevc/wl-clipboard) to copy a date | `calendar`, `bar` | the zones are kept in `~/.config/tesserarch/clocks.json` |
+| Lock screen | [hyprlock](https://github.com/hyprwm/hyprlock), in the theme's colours | `idle`, `theme` | the menu's *Lock* asks the compositor through `Compositor.qml` |
+| Idle steps | [hypridle](https://github.com/hyprwm/hypridle), written by `tess idle` from `~/.config/tesserarch/idle.json`; the screensaver and *Stay awake*, [Quickshell](https://quickshell.org) and `systemd-inhibit` | `idle`, `bar` | |
+| Night light | [hyprsunset](https://github.com/hyprwm/hyprsunset), written by `tess night` from `~/.config/tesserarch/night.json` | `night_light` | |
 | Audio panel | [Quickshell](https://quickshell.org), through PipeWire | `bar` | |
 | Sound to a screen's speakers | `tess audio follow`, a user service on `pactl subscribe` | `audio` | choosing another output by hand while the screen stays plugged in is kept |
 | Media and brightness keys | `wpctl` (WirePlumber), [brightnessctl](https://github.com/Hummer12007/brightnessctl) and [playerctl](https://github.com/altdesktop/playerctl); the indicator and the speaker, [Quickshell](https://quickshell.org) | `audio`, `hyprland`, `bar` | brightness steps on a curve, finer when dim |
@@ -127,7 +132,7 @@ The `hardware` role installs, from what it finds:
 - NVIDIA graphics: [`nvidia-open`](https://github.com/NVIDIA/open-gpu-kernel-modules) (`nvidia-open-dkms` and the headers when another kernel is installed),
   [`nvidia-utils`](https://www.nvidia.com/en-us/drivers/unix/), [`libva-nvidia-driver`](https://github.com/elFarto/nvidia-vaapi-driver) and their environment variables.
 
-Not there yet: a lock screen and screenshots.
+Not there yet: screenshots.
 
 ## Restore points
 
@@ -220,7 +225,7 @@ weather panel names it.
 | ReGreet, Bash, GNU nano, yay, Ansible | GPL-3.0-or-later |
 | snap-pac, limine-snapper-sync, limine-mkinitcpio-hook | GPL |
 | cage, xdg-desktop-portal-hyprland, libva-nvidia-driver, Catppuccin | MIT |
-| Hyprland, sof-firmware | BSD-3-Clause |
+| Hyprland, hyprlock, hypridle, hyprsunset, sof-firmware | BSD-3-Clause |
 | Alacritty | Apache-2.0 or MIT |
 | Noto, Liberation fonts | SIL Open Font License 1.1 |
 | Font Awesome Free | icons CC BY 4.0, fonts SIL Open Font License 1.1 |

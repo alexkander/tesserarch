@@ -1,0 +1,3 @@
+---
+night_light_hyprland_pacman: [hyprsunset]
+night_light_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"

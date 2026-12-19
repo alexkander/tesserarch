@@ -16,7 +16,21 @@ ShellRoot {
   }
 
   Wallpaper {
+    id: wallpaper
     theme: theme
+  }
+
+  Screensaver {
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 14 })
+    wallpaper: wallpaper.path
+  }
+
+  Idle {
+    id: idle
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
+    compositor: compositor
   }
 
   Launcher {
@@ -219,6 +233,25 @@ ShellRoot {
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
               onClicked: network.toggle()
+            }
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: idle.awake ? theme.accent : theme.foreground
+            opacity: idleMouse.containsMouse || idle.open || idle.awake ? 1 : 0.6
+            font.family: "Font Awesome 7 Free"
+            font.weight: Font.Black
+            font.pixelSize: 12
+            text: "\uf0f4"
+
+            MouseArea {
+              id: idleMouse
+              anchors.fill: parent
+              anchors.margins: -4
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: idle.toggle()
             }
           }
 

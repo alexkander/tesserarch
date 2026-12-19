@@ -1,0 +1,51 @@
+general {
+    hide_cursor = true
+}
+
+background {
+    monitor =
+    path = screenshot
+    blur_passes = 3
+    brightness = 0.6
+}
+
+label {
+    monitor =
+    text = $TIME
+    color = rgb({{ theme_palette.foreground | regex_replace('^#', '') }})
+    font_size = 72
+    font_family = Liberation Mono
+    position = 0, 120
+    halign = center
+    valign = center
+}
+
+label {
+    monitor =
+    text = cmd[update:60000] date +"%A %-d %B"
+    color = rgb({{ theme_palette.foreground | regex_replace('^#', '') }})
+    font_size = 18
+    font_family = Liberation Mono
+    position = 0, 50
+    halign = center
+    valign = center
+}
+
+input-field {
+    monitor =
+    size = 320, 52
+    outline_thickness = 2
+    rounding = 10
+    outer_color = rgb({{ theme_palette.accent | regex_replace('^#', '') }})
+    inner_color = rgb({{ theme_palette.background | regex_replace('^#', '') }})
+    font_color = rgb({{ theme_palette.foreground | regex_replace('^#', '') }})
+    check_color = rgb({{ theme_palette.yellow | regex_replace('^#', '') }})
+    fail_color = rgb({{ theme_palette.red | regex_replace('^#', '') }})
+    font_family = Liberation Mono
+    placeholder_text = Password
+    fail_text = $PAMFAIL
+    fade_on_empty = false
+    position = 0, -40
+    halign = center
+    valign = center
+}

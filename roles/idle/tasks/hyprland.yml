@@ -1,0 +1,45 @@
+---
+- name: Install hypridle and hyprlock, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [idle]
+  vars:
+    packages_pacman_wanted: "{{ idle_hyprland_pacman }}"
+
+- name: Write the idle steps for hypridle
+  ansible.builtin.command: "{{ idle_tess_dir }}/idle apply --quiet"
+  register: idle_apply
+  changed_when: idle_apply.stdout | length > 0
+
+- name: Create the hypridle drop-in directory
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/hypridle.service.d"
+    state: directory
+    mode: "0755"
+
+- name: Let hypridle restart as often as its settings change
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/hypridle.service.d/no-start-limit.conf"
+    content: |
+      [Unit]
+      StartLimitIntervalSec=0
+    mode: "0644"
+  notify: Reload the user units
+
+- name: Apply the drop-in before starting hypridle
+  ansible.builtin.meta: flush_handlers
+
+- name: Run hypridle in every graphical session
+  ansible.builtin.systemd_service:
+    name: hypridle.service
+    scope: user
+    enabled: true
+
+- name: Start hypridle in the running session
+  ansible.builtin.systemd_service:
+    name: hypridle.service
+    scope: user
+    state: started
+  failed_when: false

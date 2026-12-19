@@ -1,0 +1,3 @@
+---
+idle_hyprland_pacman: [hypridle, hyprlock]
+idle_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"

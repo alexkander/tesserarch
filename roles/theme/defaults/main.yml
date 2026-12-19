@@ -8,6 +8,8 @@ theme_files:
     dest: hypr/theme.lua
   - src: alacritty.toml.j2
     dest: alacritty/theme.toml
+  - src: hyprlock.conf.j2
+    dest: hypr/hyprlock.conf
   - src: quickshell-theme.qml.j2
     dest: quickshell/Theme.qml
   - src: gtk-3.0-settings.ini.j2

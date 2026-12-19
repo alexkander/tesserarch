@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+SETTINGS = CONFIG / "tesserarch" / "night.json"
+HYPRSUNSET = CONFIG / "hypr" / "hyprsunset.conf"
+DEFAULTS = {"on": False, "start": "20:00", "end": "07:00", "temperature": 4000}
+SUMMARY = "The night light: a warmer screen between two times of day, or never."
+DETAILS = """\
+    tess night status                      whether it is on, its times and warmth, as JSON
+    tess night on | off                    turn the schedule on or off
+    tess night set start <HH:MM>           when the screen turns warm
+    tess night set end <HH:MM>             when it turns back
+    tess night set temperature <kelvin>    from 1000 (warmest) to 6500 (neutral)
+    tess night apply                       write ~/.config/hypr/hyprsunset.conf and restart hyprsunset
+
+It is off until turned on. The idle panel (the bar's mug) changes the same settings, kept in
+~/.config/tesserarch/night.json.
+"""
+
+
+class Failure(Exception):
+    pass
+
+
+def clock(text):
+    match = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", text)
+    if not match:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a time such as 20:30")
+    return f"{int(match[1]):02d}:{match[2]}"
+
+
+def kelvin(text):
+    if not text.isdigit() or not 1000 <= int(text) <= 6500:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a temperature from 1000 to 6500")
+    return int(text)
+
+
+def settings():
+    try:
+        saved = json.loads(SETTINGS.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        saved = {}
+    values = dict(DEFAULTS)
+    try:
+        values["on"] = bool(saved.get("on", values["on"]))
+        values["start"] = clock(str(saved.get("start", values["start"])))
+        values["end"] = clock(str(saved.get("end", values["end"])))
+        values["temperature"] = kelvin(str(saved.get("temperature", values["temperature"])))
+    except argparse.ArgumentTypeError:
+        pass
+    return values
+
+
+def config(values):
+    if not values["on"]:
+        return "profile {\n    time = 00:00\n    identity = true\n}\n"
+    return (f"profile {{\n    time = {values['end']}\n    identity = true\n}}\n\n"
+            f"profile {{\n    time = {values['start']}\n    temperature = {values['temperature']}\n}}\n")
+
+
+def apply(values, quiet=False):
+    HYPRSUNSET.parent.mkdir(parents=True, exist_ok=True)
+    text = config(values)
+    changed = not HYPRSUNSET.exists() or HYPRSUNSET.read_text() != text
+    if changed:
+        HYPRSUNSET.write_text(text)
+        for verb in ("reset-failed", "restart"):
+            subprocess.run(["systemctl", "--user", verb, "hyprsunset.service"], capture_output=True)
+    if not quiet or changed:
+        print("hyprsunset.conf " + ("written" if changed else "unchanged"))
+
+
+def save(values):
+    if values["start"] == values["end"]:
+        raise Failure("the start and the end must be different times")
+    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    SETTINGS.write_text(json.dumps(values, indent=2) + "\n")
+    apply(values, quiet=True)
+    print(json.dumps(values))
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="tess night", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", required=True)
+    verbs.add_parser("status", help="the schedule as JSON")
+    verbs.add_parser("on", help="turn the schedule on")
+    verbs.add_parser("off", help="turn the schedule off")
+    setter = verbs.add_parser("set", help="change a time or the warmth").add_subparsers(dest="key", required=True)
+    setter.add_parser("start").add_argument("value", type=clock, metavar="HH:MM")
+    setter.add_parser("end").add_argument("value", type=clock, metavar="HH:MM")
+    setter.add_parser("temperature").add_argument("value", type=kelvin, metavar="kelvin")
+    verb = verbs.add_parser("apply", help="write the hyprsunset configuration")
+    verb.add_argument("--quiet", action="store_true", help="print only when it changes")
+    args = parser.parse_args()
+    values = settings()
+    try:
+        if args.verb == "status":
+            print(json.dumps(values))
+        elif args.verb == "apply":
+            apply(values, args.quiet)
+        elif args.verb in ("on", "off"):
+            save({**values, "on": args.verb == "on"})
+        else:
+            save({**values, args.key: args.value})
+    except Failure as failure:
+        print(f"tess night: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

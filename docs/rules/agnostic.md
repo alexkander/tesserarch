@@ -36,6 +36,11 @@ other piece works unchanged on another distribution or another Wayland composito
   never with `Hyprland.*` or `hyprctl` in its own code.
 - **Named after what it binds.** A file that cannot be generic says so in its name (`hyprland.lua`,
   `pacman.yml`), so replacing the system or the compositor means replacing those files only.
+- **A piece split by compositor.** A role whose piece needs a compositor's own tools (a lock screen,
+  an idle daemon, a night light) keeps what is generic in `tasks/main.yml` and the compositor's
+  part in `tasks/<compositor>.yml`, which `main.yml` includes. Supporting another compositor adds a
+  sibling file beside it; nothing else in the role changes. Every such part is listed in
+  [docs/compositors.md](../compositors.md).
 
 Before calling a change done, check which of its lines would break on another distribution or
 compositor, and that each of them sits in one of those places.

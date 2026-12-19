@@ -43,6 +43,10 @@
       tags: [calendar]
     - role: alexkander.tesserarch.weather
       tags: [weather]
+    - role: alexkander.tesserarch.idle
+      tags: [idle]
+    - role: alexkander.tesserarch.night_light
+      tags: [night_light]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

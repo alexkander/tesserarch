@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 
@@ -28,6 +29,10 @@ QtObject {
 
   function exit() {
     Hyprland.dispatch("hl.dsp.exit()")
+  }
+
+  function lock() {
+    Quickshell.execDetached(["sh", "-c", "pidof hyprlock || hyprlock"])
   }
 
   property Process bindingsReader: Process {

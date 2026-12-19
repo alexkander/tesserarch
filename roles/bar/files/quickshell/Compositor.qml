@@ -23,6 +23,10 @@ Scope {
     backend.item?.exit()
   }
 
+  function lock() {
+    backend.item?.lock()
+  }
+
   LazyLoader {
     id: backend
     active: !!source

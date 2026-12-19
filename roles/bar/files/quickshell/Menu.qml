@@ -26,6 +26,7 @@ Scope {
     system: {
       title: "System",
       items: [
+        { icon: "", label: "Lock", run: () => menu.compositor.lock() },
         { icon: "", label: "Suspend", command: "systemctl suspend" },
         { icon: "", label: "Log out", run: () => menu.compositor.exit() },
         { icon: "", label: "Reboot", command: "systemctl reboot" },
