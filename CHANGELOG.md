@@ -5,6 +5,12 @@ layer pins a version, and a major version tells it the release needs something f
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-21
+
+- `tess module` starts from the modules the last run kept installed: on a machine without its own
+  choice it listed the layer's modules as off, and enabling or disabling one removed the rest.
+- The `keyring` role creates `~/.vscode` when VS Code was just installed and has never started.
+
 ## 0.1.0 - 2026-12-20
 
 - The collection `alexkander.tesserarch` and its bootstrap: Ansible installed, the collection
