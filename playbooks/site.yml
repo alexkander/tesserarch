@@ -55,9 +55,18 @@
       tags: [screenshots]
     - role: alexkander.tesserarch.displays
       tags: [displays]
+    - role: alexkander.tesserarch.system_update
+      tags: [system_update]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:
+    - name: Record the version of this repository the run applied
+      ansible.builtin.include_role:
+        name: alexkander.tesserarch.system_update
+        tasks_from: record
+        apply:
+          tags: [always]
+      tags: [always]
     - name: Close the snapshot pair of this run
       ansible.builtin.include_role:
         name: alexkander.tesserarch.snapshots

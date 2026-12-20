@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+import xml.etree.ElementTree as ElementTree
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+
+HOME = Path.home()
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "tess" / "updates.json"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local" / "state") / "tess" / "update.json"
+APPLIED = STATE.with_name("workstation.json")
+NEWS = "https://archlinux.org/feeds/news/"
+NEWS_KEPT = 5
+NEWS_FRESH_DAYS = 14
+LINE = re.compile(r"^(\S+)\s+(\S+)\s+->\s+(\S+)")
+SUMMARY = "System updates: Arch packages, AUR packages, mise tools and firmware."
+DETAILS = """\
+    tess update check     look for updates and Arch news now, and print them as JSON
+    tess update status    the last check, as JSON, without looking again, with the version of this
+                          desktop's repository the last bootstrap applied
+    tess update run       update everything in this terminal: pacman, then the AUR, then mise
+
+pacman takes a snapshot before and after through snap-pac. Firmware, where fwupd is installed, is
+listed but applied only with fwupdmgr update. The updates panel is on SUPER + CTRL + U.
+"""
+
+
+def lines(command):
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=120)
+    except (FileNotFoundError, subprocess.TimeoutExpired) as error:
+        return None, str(error)
+    found = []
+    for line in done.stdout.splitlines():
+        match = LINE.match(line)
+        if match:
+            found.append({"name": match[1], "old": match[2], "new": match[3]})
+    return found, None if done.returncode in (0, 2) else (done.stderr.strip().splitlines() or ["failed"])[-1]
+
+
+def pacman():
+    if not shutil.which("checkupdates"):
+        return [], "checkupdates is missing; install pacman-contrib"
+    return lines(["checkupdates"])
+
+
+def aur():
+    if not shutil.which("yay"):
+        return [], None
+    return lines(["yay", "-Qua"])
+
+
+def tools():
+    if not shutil.which("mise"):
+        return [], None
+    done = subprocess.run(["mise", "outdated", "--json"], capture_output=True, text=True)
+    try:
+        outdated = json.loads(done.stdout or "{}")
+    except json.JSONDecodeError:
+        return [], "mise outdated failed"
+    return [{"name": name, "old": tool.get("current") or "", "new": tool.get("latest") or ""}
+            for name, tool in sorted(outdated.items())], None
+
+
+def firmware():
+    if not shutil.which("fwupdmgr"):
+        return None, None
+    done = subprocess.run(["fwupdmgr", "get-updates", "--json", "--no-unreported-check"],
+                          capture_output=True, text=True)
+    try:
+        devices = json.loads(done.stdout).get("Devices", [])
+    except ValueError:
+        return [], None
+    return [{"name": device.get("Name", ""), "old": device.get("Version", ""),
+             "new": (device.get("Releases") or [{}])[0].get("Version", "")}
+            for device in devices if device.get("Releases")], None
+
+
+def last_run():
+    try:
+        return datetime.fromisoformat(json.loads(STATE.read_text())["lastRun"])
+    except (FileNotFoundError, KeyError, ValueError):
+        return None
+
+
+def news():
+    try:
+        with urllib.request.urlopen(NEWS, timeout=15) as response:
+            root = ElementTree.fromstring(response.read())
+    except Exception as error:
+        return [], f"Arch news: {error}"
+    since = last_run() or datetime.now(timezone.utc) - timedelta(days=NEWS_FRESH_DAYS)
+    items = []
+    for item in root.iter("item"):
+        date = parsedate_to_datetime(item.findtext("pubDate"))
+        items.append({"title": item.findtext("title", "").strip(), "link": item.findtext("link", "").strip(),
+                      "date": date.date().isoformat(), "fresh": date > since})
+    return items[:NEWS_KEPT], None
+
+
+def reboot_needed():
+    return not Path("/usr/lib/modules", platform.release()).is_dir()
+
+
+def check():
+    report = {"checked": datetime.now(timezone.utc).isoformat(timespec="seconds"), "errors": []}
+    for name, source in (("pacman", pacman), ("aur", aur), ("tools", tools), ("firmware", firmware), ("news", news)):
+        found, error = source()
+        report[name] = found
+        if error:
+            report["errors"].append(error)
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE.write_text(json.dumps(report) + "\n")
+    return report
+
+
+def cached():
+    try:
+        return json.loads(CACHE.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {"checked": None, "pacman": [], "aur": [], "tools": [], "firmware": None, "news": [], "errors": []}
+
+
+def applied():
+    try:
+        return json.loads(APPLIED.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+
+
+def show(report):
+    run = last_run()
+    print(json.dumps({**report, "reboot": reboot_needed(), "lastRun": run.isoformat() if run else None,
+                      "workstation": applied()}))
+
+
+def step(title, command):
+    print(f"\n\033[1m== {title}\033[0m", flush=True)
+    return subprocess.run(command).returncode == 0
+
+
+def run():
+    report = check()
+    fresh = [item for item in report["news"] if item["fresh"]]
+    if fresh:
+        print("\033[1mArch news since the last update\033[0m; read any that asks for manual steps first:")
+        for item in fresh:
+            print(f"  {item['date']}  {item['title']}\n              {item['link']}")
+        if input("\nGo on with the update? [Y/n] ").strip().lower() in ("n", "no"):
+            return 1
+    ok = step("Arch packages", ["sudo", "pacman", "-Syu"])
+    if ok and report["aur"]:
+        ok = step("AUR packages", ["yay", "-Sua"])
+    if ok and report["tools"]:
+        ok = step("mise tools", ["mise", "upgrade"])
+    if ok:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps({"lastRun": datetime.now(timezone.utc).isoformat(timespec="seconds")}) + "\n")
+    report = check()
+    print()
+    if not ok:
+        print("\033[31mThe update stopped before the end; nothing after the failed step ran.\033[0m")
+    elif reboot_needed():
+        print("\033[33mA new kernel is installed: reboot to use it.\033[0m")
+    else:
+        print("\033[32mEverything is up to date.\033[0m")
+    if report["firmware"]:
+        print(f"{len(report['firmware'])} firmware updates wait for: fwupdmgr update")
+    return 0 if ok else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="tess update", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", required=True)
+    verbs.add_parser("check", help="look for updates now")
+    verbs.add_parser("status", help="the last check")
+    verb = verbs.add_parser("run", help="update everything in this terminal")
+    verb.add_argument("--hold", action="store_true", help="wait for Enter before closing")
+    args = parser.parse_args()
+    if args.verb == "check":
+        show(check())
+        return 0
+    if args.verb == "status":
+        show(cached())
+        return 0
+    try:
+        code = run()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+        code = 130
+    if args.hold:
+        input("\nPress Enter to close.")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

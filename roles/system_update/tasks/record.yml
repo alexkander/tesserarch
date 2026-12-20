@@ -1,0 +1,47 @@
+---
+- name: Read the commit this run applied
+  ansible.builtin.command: git -C "{{ system_update_layer_dir }}" log -1 --format=%H%n%cI  # noqa: command-instead-of-module
+  register: system_update_commit
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: system_update_layer_dir | length > 0
+
+- name: Read where this clone comes from
+  ansible.builtin.command: git -C "{{ system_update_layer_dir }}" remote get-url origin  # noqa: command-instead-of-module
+  register: system_update_origin
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: system_update_layer_dir | length > 0
+
+- name: Look for changes not committed in this clone
+  ansible.builtin.command: git -C "{{ system_update_layer_dir }}" status --porcelain  # noqa: command-instead-of-module
+  register: system_update_local_changes
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: system_update_layer_dir | length > 0
+
+- name: Create the state directory of tess
+  ansible.builtin.file:
+    path: "{{ system_update_state_dir }}"
+    state: directory
+    mode: "0755"
+  when: system_update_commit.rc | default(1) == 0
+
+- name: Record the version of this repository the machine runs
+  ansible.builtin.copy:
+    dest: "{{ system_update_state_dir }}/workstation.json"
+    mode: "0644"
+    content: "{{ system_update_applied | to_nice_json }}\n"
+  vars:
+    system_update_applied:
+      name: >-
+        {{ (system_update_origin.stdout if system_update_origin.rc == 0 else system_update_layer_dir)
+           | regex_replace('/+$', '') | regex_replace('\.git$', '') | regex_replace('^.*[/:]', '') }}
+      commit: "{{ system_update_commit.stdout_lines[0] }}"
+      date: "{{ system_update_commit.stdout_lines[1] }}"
+      localChanges: "{{ system_update_local_changes.stdout | length > 0 }}"
+      path: "{{ system_update_layer_dir }}"
+  when: system_update_commit.rc | default(1) == 0

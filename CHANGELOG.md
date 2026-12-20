@@ -34,3 +34,4 @@ layer pins a version, and a major version tells it the release needs something f
 - A clipboard history of texts and images, without the secrets password managers mark.
 - Screenshots copied as image and path, a colour picker and screen recordings.
 - A displays panel: layout, power, resolution and scale, kept per display model.
+- System updates: an icon in the bar, a panel with the updates and Arch news, and an update run in a terminal.

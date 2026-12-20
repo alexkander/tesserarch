@@ -1,0 +1,5 @@
+---
+system_update_pacman: [pacman-contrib]
+system_update_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+system_update_state_dir: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tess"
+system_update_layer_dir: "{{ inventory_dir | default('', true) | dirname }}"

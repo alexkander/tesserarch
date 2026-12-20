@@ -121,6 +121,13 @@ ShellRoot {
     compositor: compositor
   }
 
+  Updates {
+    id: updates
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
+    compositor: compositor
+  }
+
   Notifications {
     id: notifications
     theme: theme
@@ -510,6 +517,23 @@ ShellRoot {
               anchors.margins: -4
               cursorShape: Qt.PointingHandCursor
               onClicked: calendar.toggle()
+            }
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            color: updates.reboot ? theme.yellow : updates.total ? theme.accent : theme.foreground
+            opacity: updates.reboot || updates.total ? 1 : 0.6
+            font.family: "Font Awesome 7 Free"
+            font.weight: Font.Black
+            font.pixelSize: 12
+            text: updates.reboot ? "\uf2f9" : updates.total ? "\uf019" : "\uf058"
+
+            MouseArea {
+              anchors.fill: parent
+              anchors.margins: -4
+              cursorShape: Qt.PointingHandCursor
+              onClicked: updates.toggle()
             }
           }
 
