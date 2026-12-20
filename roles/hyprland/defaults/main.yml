@@ -1,6 +1,7 @@
 ---
 hyprland_pacman: [hyprland, xdg-desktop-portal-hyprland]
 hyprland_config_dir: "{{ ansible_facts.env.HOME }}/.config/hypr"
+hyprland_tess_helpers_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess/helpers"
 hyprland_session: "{{ ansible_facts.env.HOME }}/.local/bin/start-desktop"
 hyprland_settings:
   ecosystem:

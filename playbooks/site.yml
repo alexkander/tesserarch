@@ -51,6 +51,8 @@
       tags: [sysmon]
     - role: alexkander.tesserarch.clipboard
       tags: [clipboard]
+    - role: alexkander.tesserarch.screenshots
+      tags: [screenshots]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

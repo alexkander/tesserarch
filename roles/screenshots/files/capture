@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+usage: tess capture screenshot   drag a region, or click a window or a screen; saved and copied
+       tess capture edit [FILE]  annotate a screenshot, the last one by default; copying
+                                 from the editor saves it and copies it as image and path
+       tess capture clip FILE    save the PNG on stdin as FILE and copy it as image and path
+       tess capture color        copy the colour of a pixel
+       tess capture record       record a region, a window or a screen; run again to stop
+
+A screenshot is saved to ~/Pictures/Screenshots and copied as both the image and
+its path: a terminal pastes the path, a browser or a chat pastes the picture.
+Recordings go to ~/Videos/Screencasts, and their path is copied.
+EOF
+}
+
+shots="$HOME/Pictures/Screenshots"
+videos="$HOME/Videos/Screencasts"
+helper="$(dirname "$0")/helpers/screenshot-clip"
+compositor="$(dirname "$0")/helpers/compositor"
+
+notify() {
+  notify-send -a Capture "$@"
+}
+
+tilde() {
+  printf '%s' "${1/#$HOME/\~}"
+}
+
+pick() {
+  { "$compositor" windows || true; } | slurp -o -d
+}
+
+screenshot() {
+  local geometry file action
+  geometry=$(pick) || return 0
+  mkdir -p "$shots"
+  file="$shots/screenshot-$(date +%Y-%m-%d_%H-%M-%S).png"
+  grim -g "$geometry" "$file"
+  "$helper" "$file" 2>/dev/null || wl-copy --type image/png <"$file"
+  action=$(timeout 120 notify-send -a Capture -h "string:image-path:$file" \
+    --action=default=Open --action=edit=Edit --wait \
+    "Screenshot copied" "Pastes as the image, or as $(tilde "$file") in a terminal") || true
+  case $action in
+    default) xdg-open "$file" ;;
+    edit) edit "$file" ;;
+  esac
+}
+
+edit() {
+  local file=${1:-}
+  if [[ -z $file ]]; then
+    file=$(find "$shots" -maxdepth 1 -name '*.png' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d ' ' -f 2-)
+  fi
+  [[ -n $file && -f $file ]] || { notify "No screenshot to edit"; return 0; }
+  satty --filename "$file" --output-filename "$file" --copy-command "$0 clip $(printf '%q' "$file")" --early-exit
+}
+
+clip() {
+  local file=$1 staged
+  staged=$(mktemp "$file.XXXXXX")
+  cat >"$staged"
+  [[ -s $staged ]] || { rm -f "$staged"; return 1; }
+  chmod 0644 "$staged"
+  mv "$staged" "$file"
+  "$helper" "$file" 2>/dev/null || wl-copy --type image/png <"$file"
+}
+
+color() {
+  local found
+  found=$(hyprpicker --autocopy --format hex 2>/dev/null) || return 0
+  [[ -n $found ]] && notify "Colour copied" "$found"
+}
+
+record() {
+  local geometry file action
+  if pkill -INT -x wf-recorder; then
+    return 0
+  fi
+  geometry=$(pick) || return 0
+  mkdir -p "$videos"
+  file="$videos/recording-$(date +%Y-%m-%d_%H-%M-%S).mp4"
+  notify "Recording" "Press ALT + PRINT, or the red dot in the bar, to stop"
+  quickshell ipc call recording started >/dev/null 2>&1 || true
+  # x264 refuses odd widths and heights, which a dragged region often has.
+  wf-recorder -g "$geometry" -F "scale=trunc(iw/2)*2:trunc(ih/2)*2" -f "$file" >/dev/null 2>&1 || true
+  quickshell ipc call recording stopped >/dev/null 2>&1 || true
+  [[ -s $file ]] || { notify "Recording failed"; return 0; }
+  printf '%s' "$file" | wl-copy
+  action=$(timeout 120 notify-send -a Capture --action=default=Open --wait \
+    "Recording saved" "$(tilde "$file"), its path copied") || true
+  [[ $action == default ]] && xdg-open "$file"
+  return 0
+}
+
+case ${1:-} in
+  screenshot | color | record) "$1" ;;
+  edit) edit "${2:-}" ;;
+  clip) [[ -n ${2:-} ]] && clip "$2" ;;
+  -h | --help) usage ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

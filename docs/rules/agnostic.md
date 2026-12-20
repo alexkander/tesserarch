@@ -32,8 +32,9 @@ other piece works unchanged on another distribution or another Wayland composito
   package manager does it through one module of its own, never with `pacman` scattered in its code.
 - **The compositor in one place.** Hyprland's configuration, its bindings and its window rules are
   the only files that speak Hyprland. A panel gets the focused screen, the workspaces or a dispatch
-  through one Quickshell component that wraps the compositor, and a command through one helper,
-  never with `Hyprland.*` or `hyprctl` in its own code.
+  through one Quickshell component that wraps the compositor (`Compositor.qml`), and a command
+  through one helper (`~/.local/lib/tess/helpers/compositor`), never with `Hyprland.*` or `hyprctl` in
+  its own code.
 - **Named after what it binds.** A file that cannot be generic says so in its name (`hyprland.lua`,
   `pacman.yml`), so replacing the system or the compositor means replacing those files only.
 - **A piece split by compositor.** A role whose piece needs a compositor's own tools (a lock screen,

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'HELP'
+usage: compositor windows   the geometry of each window on the screens, one "x,y wxh" per line
+
+The one place tess commands ask Hyprland something; another compositor brings its own.
+HELP
+}
+
+windows() {
+  python3 - "$(hyprctl -j monitors)" "$(hyprctl -j clients)" <<'PY'
+import json, sys
+monitors, clients = json.loads(sys.argv[1]), json.loads(sys.argv[2])
+shown = {m[kind].get("id") for m in monitors for kind in ("activeWorkspace", "specialWorkspace")} - {None}
+for client in clients:
+    if client.get("mapped") and not client.get("hidden") and client["workspace"].get("id") in shown:
+        (x, y), (w, h) = client["at"], client["size"]
+        print(f"{x},{y} {w}x{h}")
+PY
+}
+
+case ${1:-} in
+  windows) windows ;;
+  -h | --help) usage ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

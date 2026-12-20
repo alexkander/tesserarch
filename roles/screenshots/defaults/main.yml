@@ -1,0 +1,5 @@
+---
+screenshots_pacman: [grim, slurp, satty, hyprpicker, wf-recorder, libnotify, gcc, wayland-protocols]
+screenshots_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+screenshots_build_dir: "{{ ansible_facts.env.HOME }}/.cache/tesserarch/screenshot-clip"
+screenshots_protocol_xml: /usr/share/wayland-protocols/staging/ext-data-control/ext-data-control-v1.xml

@@ -32,3 +32,4 @@ layer pins a version, and a major version tells it the release needs something f
 - A lock screen, a screensaver, idle steps that lock and suspend, and a night light, in one panel.
 - A system monitor: gauges in the bar, which a layer may hide, and a panel.
 - A clipboard history of texts and images, without the secrets password managers mark.
+- Screenshots copied as image and path, a colour picker and screen recordings.

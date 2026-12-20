@@ -54,6 +54,8 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Night light | off until turned on; in the same panel, a warmer screen (hyprsunset) between two times of day, changed by half hours, and its warmth | the idle panel; `tess night on`, `off`, `set start|end <HH:MM>`, `set temperature <kelvin>` |
 | System monitor | small gauges in the bar (hidden with `bar_settings_extra: {sysmon_gauges: false}`) for CPU, memory, CPU temperature, the space on each disk and network traffic, yellow from 60 % (70 °C) and red from 85 % (90 °C); the panel adds load, swap, GPU and NVMe temperatures, fans and disk throughput. `tess sysmon` prints the same from a terminal | `SUPER + CTRL + ALT + M` |
 | Clipboard history | a panel with the last 300 texts and images copied, kept across restarts and never a password a password manager marks as secret; search, paste, copy, remove | `SUPER + CTRL + V`; arrows move, `Enter` pastes, `Shift + Enter` copies, `Shift + Delete` removes, `Ctrl + Shift + Delete` twice clears |
+| Screenshots | `tess capture`: drag a region, or click a window or a screen; saved to `~/Pictures/Screenshots` and copied as both the image and its path, so a terminal pastes the path; annotate it with satty from its notification | `PRINT`; `SUPER + ALT + COMMA` edits the last one |
+| Colour picker and screen recording | a colour picker, and a recording of a region, window or screen to `~/Videos/Screencasts`, shown in the bar as a red dot with its time that stops it when clicked | `SUPER + PRINT`; `ALT + PRINT` starts and stops |
 | Audio | a panel from the bar's speaker: the output's and the input's volume and mute, the device each uses, and each app's volume; outputs with nothing plugged in are not listed. Sound moves to a screen with speakers (HDMI or DisplayPort) when one is plugged in and back when it goes; `tess audio outputs` lists them | `SUPER + CTRL + A`; arrows or `j`/`k` move, `←`/`→` or `h`/`l` change the volume (`Shift` by 1%), `Enter` mutes or uses the device |
 | Volume and brightness | the media keys change the volume, the microphone, the screen's brightness and the music, even on the lock screen, and a card near the bottom of the screen shows the level for a moment; the wheel over the bar's speaker changes the volume | the volume, mute, microphone, brightness and media keys |
 | Notifications | pop-ups at the top right, a history kept across restarts behind the bar's bell, which counts the unread, and do not disturb; a critical one stays until closed and shows even in do not disturb | `SUPER + SHIFT + ALT + COMMA` for the history, where arrows or `j`/`k` move, `Enter` opens the notification's app and `Delete` or `x` removes it; `SUPER + CTRL + ALT + COMMA` for do not disturb |
@@ -95,6 +97,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Night light | [hyprsunset](https://github.com/hyprwm/hyprsunset), written by `tess night` from `~/.config/tesserarch/night.json` | `night_light` | |
 | System monitor | `tess sysmon`, reading `/proc` and `/sys`; the gauges and the panel, [Quickshell](https://quickshell.org) | `sysmon`, `bar` | |
 | Clipboard history | `tess clipboard`, run by [wl-clipboard](https://github.com/bugaevc/wl-clipboard)'s `wl-paste --watch`; the panel, [Quickshell](https://quickshell.org) | `clipboard`, `bar` | kept in `~/.local/state/quickshell/clipboard.json` and `clipboard-images/`, readable by the user alone; pasting presses `Shift + Insert` through the compositor |
+| Screenshots and recordings | [grim](https://gitlab.freedesktop.org/emersion/grim), [slurp](https://github.com/emersion/slurp), [satty](https://github.com/gabm/Satty), [hyprpicker](https://github.com/hyprwm/hyprpicker) and [wf-recorder](https://github.com/ammen99/wf-recorder), through `tess capture` | `screenshots`, `bar` | `screenshot-clip`, built on the machine, offers a screenshot as image and path in one copy, which `wl-copy` cannot |
 | Audio panel | [Quickshell](https://quickshell.org), through PipeWire | `bar` | |
 | Sound to a screen's speakers | `tess audio follow`, a user service on `pactl subscribe` | `audio` | choosing another output by hand while the screen stays plugged in is kept |
 | Media and brightness keys | `wpctl` (WirePlumber), [brightnessctl](https://github.com/Hummer12007/brightnessctl) and [playerctl](https://github.com/altdesktop/playerctl); the indicator and the speaker, [Quickshell](https://quickshell.org) | `audio`, `hyprland`, `bar` | brightness steps on a curve, finer when dim |
@@ -136,7 +139,11 @@ The `hardware` role installs, from what it finds:
 - NVIDIA graphics: [`nvidia-open`](https://github.com/NVIDIA/open-gpu-kernel-modules) (`nvidia-open-dkms` and the headers when another kernel is installed),
   [`nvidia-utils`](https://www.nvidia.com/en-us/drivers/unix/), [`libva-nvidia-driver`](https://github.com/elFarto/nvidia-vaapi-driver) and their environment variables.
 
-Not there yet: screenshots.
+## Future features
+
+Planned, not built yet:
+
+- Text from a screen region (OCR), copied to the clipboard.
 
 ## Restore points
 
@@ -230,7 +237,7 @@ weather panel names it.
 | ReGreet, Bash, GNU nano, yay, Ansible | GPL-3.0-or-later |
 | snap-pac, limine-snapper-sync, limine-mkinitcpio-hook | GPL |
 | cage, xdg-desktop-portal-hyprland, libva-nvidia-driver, Catppuccin | MIT |
-| Hyprland, hyprlock, hypridle, hyprsunset, sof-firmware | BSD-3-Clause |
+| Hyprland, hyprlock, hypridle, hyprsunset, hyprpicker, sof-firmware | BSD-3-Clause |
 | Alacritty | Apache-2.0 or MIT |
 | Noto, Liberation fonts | SIL Open Font License 1.1 |
 | Font Awesome Free | icons CC BY 4.0, fonts SIL Open Font License 1.1 |
@@ -242,7 +249,8 @@ weather panel names it.
 | linux-firmware, the CPU microcode, nvidia-utils | their vendors' redistribution licences |
 | libnotify, qrencode | LGPL-2.1-or-later |
 | PipeWire | MIT, LGPL-2.1-or-later |
-| WirePlumber, brightnessctl | MIT |
+| WirePlumber, brightnessctl, grim, slurp, wf-recorder | MIT |
+| satty | MPL-2.0 |
 | playerctl | LGPL-3.0-only |
 | NetworkManager | GPL-2.0-or-later, LGPL-2.1-or-later |
 | speedtest-cli | Apache-2.0 |

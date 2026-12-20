@@ -119,6 +119,10 @@ bind(mainMod .. " + CTRL + L", "Lock screen", hl.dsp.exec_cmd("pidof hyprlock ||
 bind(mainMod .. " + CTRL + ALT + C", "Stay awake", hl.dsp.exec_cmd("quickshell ipc call idle toggle"))
 bind(mainMod .. " + CTRL + ALT + M", "System monitor", hl.dsp.exec_cmd("quickshell ipc call sysmon toggle"))
 bind(mainMod .. " + CTRL + V", "Clipboard history", hl.dsp.exec_cmd("quickshell ipc call clipboard toggle"))
+bind("PRINT", "Screenshot", hl.dsp.exec_cmd("$HOME/.local/bin/tess capture screenshot"))
+bind(mainMod .. " + ALT + COMMA", "Edit last screenshot", hl.dsp.exec_cmd("$HOME/.local/bin/tess capture edit"))
+bind(mainMod .. " + PRINT", "Color picker", hl.dsp.exec_cmd("$HOME/.local/bin/tess capture color"))
+bind("ALT + PRINT", "Screen recording", hl.dsp.exec_cmd("$HOME/.local/bin/tess capture record"))
 bind(mainMod .. " + CTRL + A", "Audio", hl.dsp.exec_cmd("quickshell ipc call audio toggle"))
 bind(mainMod .. " + SHIFT + ALT + COMMA", "Notification history", hl.dsp.exec_cmd("quickshell ipc call notifications toggle"))
 bind(mainMod .. " + CTRL + ALT + COMMA", "Toggle do not disturb", hl.dsp.exec_cmd("quickshell ipc call notifications toggleQuiet"))
@@ -167,6 +171,15 @@ hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 -- Quickshell fades between wallpapers itself; Hyprland's layer fade would add a second one on each Quickshell start.
 hl.layer_rule({ match = { namespace = "^wallpaper$" }, no_anim = true, animation = "none" })
+
+hl.window_rule({
+    name  = "float-screenshot-editor",
+    match = { class = "^(com\\.gabm\\.satty)$" },
+
+    float  = true,
+    size   = { "(monitor_w*0.9)", "(monitor_h*0.9)" },
+    center = true,
+})
 
 hl.window_rule({
     name  = "tag-terminals",

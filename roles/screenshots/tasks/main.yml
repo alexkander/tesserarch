@@ -1,0 +1,54 @@
+---
+- name: Install the capture tools, and what builds screenshot-clip, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [screenshots]
+  vars:
+    packages_pacman_wanted: "{{ screenshots_pacman }}"
+  tags: [screenshots]
+
+- name: Create the screenshot-clip build directory
+  ansible.builtin.file:
+    path: "{{ screenshots_build_dir }}"
+    state: directory
+    mode: "0755"
+  tags: [screenshots]
+
+# Staged rather than built from the repo, so only a changed source triggers a rebuild.
+- name: Stage the screenshot-clip source
+  ansible.builtin.copy:
+    src: screenshot-clip.c
+    dest: "{{ screenshots_build_dir }}/screenshot-clip.c"
+    mode: "0644"
+  register: screenshots_source
+  tags: [screenshots]
+
+- name: Check whether screenshot-clip is installed
+  ansible.builtin.stat:
+    path: "{{ screenshots_tess_dir }}/helpers/screenshot-clip"
+  register: screenshots_binary
+  tags: [screenshots]
+
+- name: Build screenshot-clip
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      xml={{ screenshots_protocol_xml | quote }}
+      wayland-scanner client-header "$xml" ext-data-control-v1-client-protocol.h
+      wayland-scanner private-code "$xml" ext-data-control-v1-protocol.c
+      gcc -O2 -Wall -Wextra -I. -o screenshot-clip screenshot-clip.c ext-data-control-v1-protocol.c -lwayland-client
+      install -Dm0755 screenshot-clip {{ (screenshots_tess_dir ~ '/helpers/screenshot-clip') | quote }}
+    chdir: "{{ screenshots_build_dir }}"
+    executable: /bin/bash
+  changed_when: true
+  when: screenshots_source.changed or not screenshots_binary.stat.exists
+  tags: [screenshots]
+
+- name: Install tess capture
+  ansible.builtin.copy:
+    src: capture
+    dest: "{{ screenshots_tess_dir }}/capture"
+    mode: "0755"
+  tags: [screenshots]

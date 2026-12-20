@@ -111,6 +111,10 @@ ShellRoot {
     compositor: compositor
   }
 
+  Recording {
+    id: recording
+  }
+
   Notifications {
     id: notifications
     theme: theme
@@ -233,6 +237,40 @@ ShellRoot {
             verticalCenter: parent.verticalCenter
           }
           spacing: 14
+
+          Item {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: recording.active
+            width: recordingRow.implicitWidth
+            height: recordingRow.implicitHeight
+
+            Row {
+              id: recordingRow
+              spacing: 6
+
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                color: theme.red
+                font.family: "Font Awesome 7 Free"
+                font.weight: Font.Black
+                font.pixelSize: 10
+                text: "\uf111"
+              }
+
+              Text {
+                color: theme.red
+                font: root.barFont
+                text: recording.elapsed
+              }
+            }
+
+            MouseArea {
+              anchors.fill: parent
+              anchors.margins: -4
+              cursorShape: Qt.PointingHandCursor
+              onClicked: recording.stop()
+            }
+          }
 
           Row {
             anchors.verticalCenter: parent.verticalCenter
