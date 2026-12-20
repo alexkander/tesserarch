@@ -1,0 +1,78 @@
+---
+- name: Install GNOME Keyring and libsecret, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [keyring]
+  vars:
+    packages_pacman_wanted: "{{ keyring_pacman }}"
+  tags: [keyring]
+
+- name: Look for the login services' PAM files
+  ansible.builtin.stat:
+    path: "/etc/pam.d/{{ item }}"
+  loop: "{{ keyring_pam_services }}"
+  register: keyring_pam
+  tags: [keyring]
+
+- name: Unlock the keyring with the login password
+  ansible.builtin.lineinfile:
+    path: "{{ item.stat.path }}"
+    line: "auth       optional     pam_gnome_keyring.so"
+    insertafter: '^auth\s'
+  loop: "{{ keyring_pam.results | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  become: true
+  tags: [keyring]
+
+- name: Start the keyring daemon with each login
+  ansible.builtin.lineinfile:
+    path: "{{ item.stat.path }}"
+    line: "session    optional     pam_gnome_keyring.so auto_start"
+    insertafter: '^session\s'
+  loop: "{{ keyring_pam.results | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  become: true
+  tags: [keyring]
+
+- name: Change the keyring password with the login password
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/passwd
+    line: "password   optional     pam_gnome_keyring.so"
+    insertafter: '^password\s'
+  become: true
+  tags: [keyring]
+
+- name: Start the keyring daemon on demand
+  ansible.builtin.systemd_service:
+    name: gnome-keyring-daemon.socket
+    scope: user
+    enabled: true
+  tags: [keyring]
+
+- name: Look for VS Code
+  ansible.builtin.stat:
+    path: /usr/bin/code
+  register: keyring_vscode
+  tags: [keyring]
+
+- name: Point VS Code's secret storage at the keyring
+  when: keyring_vscode.stat.exists
+  tags: [keyring]
+  block:
+    - name: Create VS Code's argv.json
+      ansible.builtin.copy:
+        dest: "{{ keyring_vscode_argv }}"
+        content: "{\n  \"password-store\": \"gnome-libsecret\"\n}\n"
+        force: false
+        mode: "0644"
+
+    # argv.json is JSON with comments that VS Code writes itself, so the switch goes in rather than replacing the file.
+    - name: Add the keyring switch to an existing argv.json
+      ansible.builtin.replace:
+        path: "{{ keyring_vscode_argv }}"
+        regexp: '^\{\n(?![\s\S]*"password-store")'
+        replace: '{\n\t"password-store": "gnome-libsecret",\n'

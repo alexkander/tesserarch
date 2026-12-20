@@ -35,3 +35,5 @@ layer pins a version, and a major version tells it the release needs something f
 - Screenshots copied as image and path, a colour picker and screen recordings.
 - A displays panel: layout, power, resolution and scale, kept per display model.
 - System updates: an icon in the bar, a panel with the updates and Arch news, and an update run in a terminal.
+- GNOME Keyring, opened by the login password.
+- git set for a linear history, `tess git` for the machine's identity and `tess ssh-key` for one key per destination.

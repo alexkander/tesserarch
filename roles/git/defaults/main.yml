@@ -1,0 +1,9 @@
+---
+git_pacman: [git, nano, openssh]
+git_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+git_settings:
+  init.defaultBranch: main
+  pull.rebase: "true"
+  merge.ff: only
+  core.editor: nano
+git_settings_extra: {}

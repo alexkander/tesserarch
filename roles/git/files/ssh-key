@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+
+import argparse
+import getpass
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+SSH = Path.home() / ".ssh"
+TYPE = "ed25519"
+SUMMARY = "Create an SSH key for one destination, never replacing one that exists."
+DETAILS = f"""\
+    tess ssh-key new <name> [--passphrase]   create ~/.ssh/<name>_id_{TYPE} unless it exists, and
+                                             print its public half
+    tess ssh-key show <name>                 print the public half
+    tess ssh-key list                        the keys in ~/.ssh and their fingerprints
+
+One key per destination, so a leak costs one account and each key is rotated alone.
+Without --passphrase the key has none: it relies on the disk's encryption. Only new
+touches ~/.ssh, and only to add the key; ~/.ssh/config and known_hosts stay yours.
+"""
+FORGES = {
+    "github": {"host": "github.com", "add": "https://github.com/settings/ssh/new"},
+    "gitlab": {"host": "gitlab.com", "add": "https://gitlab.com/-/user_settings/ssh_keys"},
+}
+
+
+class Fail(Exception):
+    pass
+
+
+def key_path(name):
+    if not name or "/" in name or name.startswith("."):
+        raise Fail(f"{name!r} is not a key name: use a word such as github or nas")
+    return SSH / f"{name}_id_{TYPE}"
+
+
+def comment(name):
+    who = subprocess.run(["git", "config", "--global", "--get", "user.name"], capture_output=True, text=True).stdout.strip()
+    return f"{who or getpass.getuser() + '@' + socket.gethostname()} {name}"
+
+
+def new(args):
+    path = key_path(args.name)
+    if path.exists():
+        print(f"{path} already exists; it is never replaced")
+    else:
+        SSH.mkdir(mode=0o700, exist_ok=True)
+        command = ["ssh-keygen", "-q", "-t", TYPE, "-C", comment(args.name), "-f", str(path)]
+        subprocess.run(command if args.passphrase else command + ["-N", ""], check=True)
+        print(f"created {path}")
+    forge = FORGES.get(args.name)
+    print()
+    print(Path(f"{path}.pub").read_text().strip())
+    print()
+    if forge:
+        print(f"Add the public key above at {forge['add']}")
+    host = forge["host"] if forge else "<host>"
+    print(f"If ~/.ssh/config does not pick it yet, it needs:\n\nHost {host}\n  IdentityFile {path}\n  IdentitiesOnly yes")
+
+
+def show(args):
+    pub = Path(f"{key_path(args.name)}.pub")
+    if not pub.exists():
+        raise Fail(f"no key {args.name}: tess ssh-key new {args.name}")
+    print(pub.read_text().strip())
+
+
+def listing(args):
+    keys = sorted(SSH.glob(f"*_id_{TYPE}.pub")) if SSH.is_dir() else []
+    if not keys:
+        print("no keys yet: tess ssh-key new <name>")
+    for pub in keys:
+        fingerprint = subprocess.run(["ssh-keygen", "-lf", str(pub)], capture_output=True, text=True).stdout.split()
+        print(f"{pub.name.removesuffix(f'_id_{TYPE}.pub'):<16} {fingerprint[1] if len(fingerprint) > 1 else '?'}")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="tess ssh-key", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", required=True)
+    verb = verbs.add_parser("new", help="create a key unless it exists")
+    verb.add_argument("name")
+    verb.add_argument("--passphrase", action="store_true", help="let ssh-keygen ask for one")
+    verb = verbs.add_parser("show", help="print a public key")
+    verb.add_argument("name")
+    verbs.add_parser("list", help="the keys and their fingerprints")
+    args = parser.parse_args()
+    {"new": new, "show": show, "list": listing}[args.verb](args)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Fail as failure:
+        sys.exit(f"tess ssh-key: {failure}")
+    except KeyboardInterrupt:
+        sys.exit(130)

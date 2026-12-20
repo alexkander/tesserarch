@@ -57,6 +57,10 @@
       tags: [displays]
     - role: alexkander.tesserarch.system_update
       tags: [system_update]
+    - role: alexkander.tesserarch.keyring
+      tags: [keyring]
+    - role: alexkander.tesserarch.git
+      tags: [git]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

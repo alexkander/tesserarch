@@ -67,6 +67,8 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Workspaces | five, and a scratchpad | `SUPER + 1`…`5`; `SUPER + SHIFT + 1`…`5` moves the window; `SUPER + S` the scratchpad |
 | Window groups | windows stacked as tabs in one tile | `SUPER + G` groups or ungroups; `SUPER + ALT` + arrow moves the window into the group on that side |
 | Copy and paste | the same keys in apps and terminals: Hyprland sends `Ctrl + C`/`V` to an app and `Ctrl + Shift + C`/`V` to a terminal | `SUPER + C` copy, `SUPER + V` paste, `SUPER + X` cut, `SUPER + A` select all |
+| System keyring | GNOME Keyring as the place apps keep their secrets (browsers' keys, VS Code's sign-ins), unlocked by the login password | — |
+| Git and SSH | git set for a linear history (`pull.rebase`, `merge.ff=only`, `main` first); `tess git identity` sets your name and email with the machine in parentheses, `tess ssh-key new <name>` one key per destination (see below) | — |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -132,6 +134,8 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Packages | [pacman](https://pacman.archlinux.page), and [yay](https://github.com/Jguer/yay) for the [AUR](https://aur.archlinux.org) | `packages` | with `base-devel` and `git`; a layer adds its own |
 | Restore points | [snapper](http://snapper.io), [snap-pac](https://github.com/wesbarnett/snap-pac) and [limine-snapper-sync](https://gitlab.com/Zesko/limine-snapper-sync) | `snapshots` | before and after every pacman transaction and every run, bootable from Limine |
 | Hardware | the packages the detected devices need | `hardware` | see below |
+| System keyring | [GNOME Keyring](https://gitlab.gnome.org/GNOME/gnome-keyring) and [libsecret](https://gitlab.gnome.org/GNOME/libsecret) | `keyring` | opened by PAM at the login screen and on a text console; VS Code, where installed, is pointed at it |
+| Git and SSH | [git](https://git-scm.com), [OpenSSH](https://www.openssh.com), `tess git`, `tess ssh-key` | `git` | the identity and the keys are each machine's, never in a repository |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -142,6 +146,62 @@ The `hardware` role installs, from what it finds:
 - AMD graphics: `vulkan-radeon` (Mesa);
 - NVIDIA graphics: [`nvidia-open`](https://github.com/NVIDIA/open-gpu-kernel-modules) (`nvidia-open-dkms` and the headers when another kernel is installed),
   [`nvidia-utils`](https://www.nvidia.com/en-us/drivers/unix/), [`libva-nvidia-driver`](https://github.com/elFarto/nvidia-vaapi-driver) and their environment variables.
+
+## System keyring
+
+Apps that must remember a secret between runs (VS Code's sign-ins, the key Chromium browsers
+encrypt their saved passwords with) ask for a keyring through the Secret Service. The `keyring`
+role makes GNOME Keyring that service: its `login` keyring is encrypted with the login password,
+and PAM (`/etc/pam.d/login` and `greetd`) opens it when that password is typed at the login screen
+or on a text console, and keeps the two in step when `passwd` changes it.
+
+- The first login after the role runs creates the `login` keyring; secrets an app kept in its own
+  basic store before are not moved, so VS Code asks to sign in again once.
+- With autologin no password is typed, so the keyring stays locked until an app needs it: a window
+  then asks for the login password, once per session.
+
+## Git identity and SSH keys
+
+The `git` role sets only what suits every machine, in `~/.gitconfig`: `git_settings`, which a layer
+changes with `git_settings_extra`. `merge.ff=only` applies to every repository: one that needs merge
+commits sets `git config merge.ff true` in its own clone. Who you are is the machine's, set once with
+a command that offers values from the system:
+
+```bash
+tess git identity          # Name [from the user account], Email, Machine [<os>-<model>]
+tess git show
+```
+
+`user.name` becomes `Name (machine)`, so the history shows where each commit was made. The machine
+is `ID` from `/etc/os-release` and the last word of the first useful DMI field (`product_version`,
+then `product_family`, then `product_name`), or the hostname: `arch-13` on a laptop whose
+`product_version` is `Laptop 13`. The run says so at the end while git has no email.
+
+Repositories of one organisation can use another identity, chosen by their remote rather than
+their folder:
+
+```bash
+tess git rule add git@gitlab.com:company/ --email me@company.example   # --name too, if it differs
+tess git rule list
+tess git rule remove git@gitlab.com:company/
+```
+
+A clone takes the rule's identity once it has a remote starting with the prefix; one cloned over
+HTTPS needs a rule for that prefix too. Each rule is an `includeIf` in `~/.gitconfig` pointing at a
+file in `~/.config/git/identities/`, kept after `[user]` so the default does not override it.
+
+SSH keys are one per destination, created only when asked, and never replaced:
+
+```bash
+tess ssh-key new github    # ~/.ssh/github_id_ed25519
+tess ssh-key list
+tess ssh-key show github
+```
+
+`new` prints the public half to add to the forge (with the page to add it at, for `github` and
+`gitlab`), and the `~/.ssh/config` lines that would use it. It adds only the key: `~/.ssh/config`
+and `known_hosts` stay yours, so the first connection to a host asks to trust it. The key has no
+passphrase unless `--passphrase` is given.
 
 ## Future features
 
@@ -204,6 +264,7 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `calendar_clock_zones`, `calendar_clock_pinned` | the clocks a new machine starts with, as `[{zone: Asia/Tokyo}, {zone: America/New_York, label: NYC}]`, and the zone shown in the bar; a machine that already has its own clocks keeps them |
 | `weather_location` | the place a new machine's weather starts at, as `{name: Lisbon, latitude: 38.72, longitude: -9.14}`; a machine that already has its own keeps it |
 | `bar_settings_extra` | the bar's settings merged over the base's `bar_settings`, as `{sysmon_gauges: false}` to hide the system monitor's gauges |
+| `git_settings_extra` | git settings merged over the base's `git_settings`, as `{core.editor: vim}` |
 | `greeter_autologin` | `true` logs the user into the desktop at boot, without the login screen |
 | `hyprland_settings_extra` | Hyprland settings merged over the base's `hyprland_settings`, as `{general: {gaps_out: 6}, input: {kb_layout: es}}`: only the keys named change |
 | `hyprland_bindings_extra` | keys for the base's bindings, by their description, as `{Close window: SUPER + Q}`; an empty string removes the binding |
@@ -236,6 +297,10 @@ weather panel names it.
 | mkinitcpio, snapper | GPL-2.0-only |
 | Quickshell | LGPL-3.0-only |
 | cryptsetup, Plymouth, pacman, pacman-contrib | GPL-2.0-or-later |
+| git | GPL-2.0-only |
+| GNOME Keyring | GPL-2.0-or-later, LGPL-2.1-or-later |
+| libsecret | LGPL-2.1-or-later |
+| OpenSSH | BSD and ISC licences, MIT, public domain |
 | systemd | LGPL-2.1-or-later, GPL-2.0-or-later |
 | greetd | GPL-3.0-only |
 | ReGreet, Bash, GNU nano, yay, Ansible | GPL-3.0-or-later |

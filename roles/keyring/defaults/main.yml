@@ -1,0 +1,4 @@
+---
+keyring_pacman: [gnome-keyring, libsecret]
+keyring_vscode_argv: "{{ ansible_facts.env.HOME }}/.vscode/argv.json"
+keyring_pam_services: [login, greetd]

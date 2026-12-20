@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+
+import argparse
+import os
+import pwd
+import re
+import socket
+import subprocess
+import sys
+
+SUMMARY = "Set this machine's git identity: your name and email, with the machine in parentheses."
+DETAILS = """\
+    tess git identity [--name NAME] [--email EMAIL] [--machine MACHINE] [--yes]
+                                  ask for each value, offering one taken from the system;
+                                  --yes takes the offers and the given values without asking
+    tess git show                 the identity git uses now, here and by default
+    tess git rule add PREFIX --email EMAIL [--name NAME]
+                                  another identity for the repositories whose remote URL
+                                  starts with PREFIX, such as git@gitlab.com:company/
+    tess git rule list            the rules, with the identity each gives
+    tess git rule remove PREFIX   drop a rule and its identity file
+
+user.name becomes "NAME (MACHINE)", so the history shows which machine each commit
+came from. MACHINE defaults to <os>-<model>: ID in /etc/os-release, and the last word
+of the first useful DMI field (product_version, product_family, product_name), or the
+hostname. Both go to ~/.gitconfig; nothing is kept in the repository.
+
+A rule is an includeIf on hasconfig:remote.*.url in ~/.gitconfig, pointing at a file under
+~/.config/git/identities. It applies to a clone once it has a matching remote, whatever its
+folder; a clone without one keeps the default identity. A rule's NAME gets the same machine
+suffix as the default name. Rules are kept after [user], or the default would win.
+"""
+DMI = "/sys/class/dmi/id"
+DMI_FIELDS = ("product_version", "product_family", "product_name")
+DMI_PLACEHOLDERS = {"", "none", "to be filled by o.e.m.", "system version", "default string", "not specified",
+                    "not applicable"}
+SUFFIX = re.compile(r"\s*\(([^()]*)\)$")
+IDENTITIES = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "git/identities")
+CONDITION = "hasconfig:remote.*.url:"
+
+
+def git_get(key):
+    result = subprocess.run(["git", "config", "--global", "--get", key], capture_output=True, text=True)
+    return result.stdout.strip() or None
+
+
+def read(path):
+    try:
+        return open(path).read().strip()
+    except OSError:
+        return ""
+
+
+def git_local(key):
+    result = subprocess.run(["git", "config", "--get", key], capture_output=True, text=True)
+    return result.stdout.strip() or None
+
+
+def git_global(*args):
+    subprocess.run(["git", "config", "--global", *args], check=True)
+
+
+def os_id():
+    for line in read("/etc/os-release").splitlines():
+        key, _, value = line.partition("=")
+        if key == "ID":
+            return value.strip('"')
+    return "linux"
+
+
+def model():
+    for field in DMI_FIELDS:
+        value = read(f"{DMI}/{field}")
+        if value.lower() not in DMI_PLACEHOLDERS:
+            return value.split()[-1]
+    return socket.gethostname().split(".")[0]
+
+
+def default_name():
+    current = git_get("user.name")
+    if current:
+        return SUFFIX.sub("", current)
+    entry = pwd.getpwuid(os.getuid())
+    return entry.pw_gecos.split(",")[0].strip() or entry.pw_name
+
+
+def ask(label, offer, given, quiet):
+    if given:
+        return given
+    if quiet or not sys.stdin.isatty():
+        return offer
+    answer = input(f"{label} [{offer}]: " if offer else f"{label}: ").strip()
+    return answer or offer
+
+
+def identity(args):
+    name = ask("Name", default_name(), args.name, args.yes)
+    email = ask("Email", git_get("user.email"), args.email, args.yes)
+    machine = ask("Machine", f"{os_id()}-{model()}", args.machine, args.yes)
+    if not name or not email or not machine:
+        sys.exit("tess git: name, email and machine are all needed; pass --email when there is no terminal")
+    full = f"{name} ({machine})"
+    git_global("user.name", full)
+    git_global("user.email", email)
+    keep_rules_last()
+    print(f"git identity: {full} <{email}>")
+
+
+def show(args):
+    name, email = git_get("user.name"), git_get("user.email")
+    if not name or not email:
+        sys.exit("no git identity yet: run tess git identity")
+    print(f"default: {name} <{email}>")
+    inside = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True)
+    if inside.stdout.strip() == "true":
+        print(f"here:    {git_local('user.name')} <{git_local('user.email')}>")
+
+
+def rules():
+    result = subprocess.run(["git", "config", "--global", "--get-regexp", r"^includeif\..*\.path$"],
+                            capture_output=True, text=True)
+    found = []
+    for line in result.stdout.splitlines():
+        key, _, path = line.partition(" ")
+        condition = key[len("includeif."):-len(".path")]
+        if condition.startswith(CONDITION) and os.path.dirname(path) == IDENTITIES:
+            found.append((condition[len(CONDITION):], path))
+    return found
+
+
+def keep_rules_last():
+    for pattern, path in rules():
+        git_global("--remove-section", f"includeIf.{CONDITION}{pattern}")
+        git_global("--add", f"includeIf.{CONDITION}{pattern}.path", path)
+
+
+def pattern_of(prefix):
+    return prefix if prefix.endswith("**") else prefix + "**"
+
+
+def file_of(prefix):
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", prefix.rstrip("*")).strip("-").lower()
+    return os.path.join(IDENTITIES, f"{slug or 'rule'}.gitconfig")
+
+
+def rule_add(args):
+    pattern, path = pattern_of(args.prefix), file_of(args.prefix)
+    os.makedirs(IDENTITIES, exist_ok=True)
+    if os.path.exists(path):
+        os.remove(path)
+    subprocess.run(["git", "config", "--file", path, "user.email", args.email], check=True)
+    if args.name:
+        default = SUFFIX.search(git_get("user.name") or "")
+        machine = default.group(1) if default else f"{os_id()}-{model()}"
+        subprocess.run(["git", "config", "--file", path, "user.name", f"{args.name} ({machine})"], check=True)
+    if all(p != pattern for p, _ in rules()):
+        git_global("--add", f"includeIf.{CONDITION}{pattern}.path", path)
+    keep_rules_last()
+    print(f"remotes starting with {args.prefix.rstrip('*')}: {describe(path)}")
+
+
+def describe(path):
+    def get(key):
+        result = subprocess.run(["git", "config", "--file", path, "--get", key], capture_output=True, text=True)
+        return result.stdout.strip()
+    name = get("user.name")
+    return f"{name} <{get('user.email')}>" if name else f"<{get('user.email')}>, default name"
+
+
+def rule_list(args):
+    for pattern, path in rules():
+        print(f"{pattern.removesuffix('**')}  {describe(path)}")
+
+
+def rule_remove(args):
+    pattern = pattern_of(args.prefix)
+    match = [path for p, path in rules() if p == pattern]
+    if not match:
+        sys.exit(f"tess git: no rule for {args.prefix}; tess git rule list shows them")
+    git_global("--remove-section", f"includeIf.{CONDITION}{pattern}")
+    for path in match:
+        if os.path.exists(path):
+            os.remove(path)
+    print(f"removed the rule for {args.prefix.rstrip('*')}")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="tess git", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", required=True)
+    verb = verbs.add_parser("identity", help="ask for and set the identity")
+    verb.add_argument("--name")
+    verb.add_argument("--email")
+    verb.add_argument("--machine")
+    verb.add_argument("--yes", action="store_true")
+    verbs.add_parser("show", help="the identity git uses now")
+    rule = verbs.add_parser("rule", help="another identity for remotes starting with a prefix")
+    rule_verbs = rule.add_subparsers(dest="rule_verb", required=True)
+    add = rule_verbs.add_parser("add", help="add or change a rule")
+    add.add_argument("prefix")
+    add.add_argument("--email", required=True)
+    add.add_argument("--name")
+    rule_verbs.add_parser("list", help="the rules")
+    remove = rule_verbs.add_parser("remove", help="drop a rule")
+    remove.add_argument("prefix")
+    args = parser.parse_args()
+    if args.verb == "rule":
+        {"add": rule_add, "list": rule_list, "remove": rule_remove}[args.rule_verb](args)
+    else:
+        {"identity": identity, "show": show}[args.verb](args)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        sys.exit(130)
