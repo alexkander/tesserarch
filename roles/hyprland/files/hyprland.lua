@@ -123,6 +123,8 @@ bind("PRINT", "Screenshot", hl.dsp.exec_cmd("$HOME/.local/bin/tess capture scree
 bind(mainMod .. " + ALT + COMMA", "Edit last screenshot", hl.dsp.exec_cmd("$HOME/.local/bin/tess capture edit"))
 bind(mainMod .. " + PRINT", "Color picker", hl.dsp.exec_cmd("$HOME/.local/bin/tess capture color"))
 bind("ALT + PRINT", "Screen recording", hl.dsp.exec_cmd("$HOME/.local/bin/tess capture record"))
+bind(mainMod .. " + CTRL + D", "Displays", hl.dsp.exec_cmd("quickshell ipc call display toggle"))
+bind("XF86Display", "Displays (function key)", hl.dsp.exec_cmd("quickshell ipc call display toggle"))
 bind(mainMod .. " + CTRL + A", "Audio", hl.dsp.exec_cmd("quickshell ipc call audio toggle"))
 bind(mainMod .. " + SHIFT + ALT + COMMA", "Notification history", hl.dsp.exec_cmd("quickshell ipc call notifications toggle"))
 bind(mainMod .. " + CTRL + ALT + COMMA", "Toggle do not disturb", hl.dsp.exec_cmd("quickshell ipc call notifications toggleQuiet"))

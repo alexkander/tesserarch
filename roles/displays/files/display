@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+SETTINGS = CONFIG / "tesserarch" / "displays.json"
+APPLIED = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "tess-display-applied"
+LAYOUTS = ("extend-right", "extend-left", "extend-above", "mirror", "primary-only", "others-only")
+POSITIONS = {"extend-right": "auto-right", "extend-left": "auto-left", "extend-above": "auto-up"}
+SCALES = (1, 1.25, 1.5, 1.6, 1.75, 2)
+COMPOSITOR = Path(__file__).resolve().parent / "helpers" / "compositor"
+INTERNAL = re.compile(r"^(eDP|LVDS|DSI)-")
+SUMMARY = "The displays: how several are laid out, and each one's resolution, scale and power."
+DETAILS = """\
+    tess display status                          the connected displays and the settings, as JSON
+    tess display layout <layout>                 extend-right, extend-left, extend-above, mirror,
+                                                 primary-only or others-only
+    tess display mode <output> <WxH@Hz|preferred>  a display's resolution and refresh rate
+    tess display scale <output> <scale>          1, 1.25, 1.5, 1.6, 1.75 or 2
+    tess display power <output> on|off           turn one display off while others stay on
+    tess display apply [--if-changed] [--dry-run]  apply the settings to the connected displays
+
+The primary display is the laptop's own screen, or the first one when there is none. Settings are
+kept per display model in ~/.config/tesserarch/displays.json and applied again whenever
+a display is plugged or unplugged; a layout that needs a missing display falls back to extending.
+The displays panel is on SUPER + CTRL + D and on the display function key.
+"""
+
+
+class Failure(Exception):
+    pass
+
+
+def compositor(*args, stdin=None):
+    done = subprocess.run([str(COMPOSITOR), *args], input=stdin, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Failure(done.stderr.strip().removeprefix("compositor: ") or "the compositor helper failed")
+    return done.stdout
+
+
+def settings():
+    try:
+        saved = json.loads(SETTINGS.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        saved = {}
+    layout = saved.get("layout") if saved.get("layout") in LAYOUTS else "extend-right"
+    return {"layout": layout, "displays": saved.get("displays") or {}}
+
+
+def save(values):
+    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    SETTINGS.write_text(json.dumps(values, indent=2) + "\n")
+
+
+def key(monitor):
+    return monitor.get("description") or monitor["name"]
+
+
+def mode_text(width, height, rate):
+    return f"{width}x{height}@{float(rate):.2f}"
+
+
+def connected():
+    monitors = json.loads(compositor("monitors"))
+    monitors.sort(key=lambda m: (not INTERNAL.match(m["name"]), m["order"]))
+    displays = []
+    for index, monitor in enumerate(monitors):
+        displays.append({
+            "name": monitor["name"], "key": key(monitor), "description": monitor["description"],
+            "make": monitor["make"], "model": monitor["model"],
+            "internal": bool(INTERNAL.match(monitor["name"])), "primary": index == 0,
+            "enabled": monitor["enabled"], "mirrorOf": monitor["mirrorOf"],
+            "mode": mode_text(monitor["width"], monitor["height"], monitor["rate"]),
+            "scale": monitor["scale"], "modes": monitor["modes"],
+        })
+    return displays
+
+
+def normal(mode):
+    match = re.fullmatch(r"(\d+)x(\d+)(?:@([\d.]+))?(?:Hz)?", mode)
+    if mode == "preferred" or not match:
+        return mode
+    return mode_text(match[1], match[2], match[3] or 60)
+
+
+def find(displays, output):
+    for display in displays:
+        if output in (display["name"], display["key"]):
+            return display
+    raise Failure(f"no connected display named {output}; see tess display status")
+
+
+def rules(values, displays):
+    if not displays:
+        return []
+    primary = displays[0]
+    layout = values["layout"] if len(displays) > 1 else "extend-right"
+    chosen = {}
+    for display in displays:
+        own = values["displays"].get(display["key"], {})
+        mode = own.get("mode") or display["mode"]
+        if mode != "preferred" and mode not in display["modes"]:
+            mode = "preferred"
+        rule = {"output": display["name"], "mode": mode, "scale": own.get("scale") or display["scale"]}
+        if display is primary:
+            rule["position"] = "0x0"
+        else:
+            rule["position"] = POSITIONS.get(layout, "auto-right")
+            if layout == "mirror":
+                rule["mirror"] = primary["name"]
+        off = own.get("off", False)
+        if layout == "primary-only":
+            off = display is not primary
+        elif layout == "others-only":
+            off = display is primary
+        chosen[display["name"]] = off
+        rule["disabled"] = off
+        display["rule"] = rule
+    if all(chosen.values()):
+        primary["rule"]["disabled"] = False
+    ordered = sorted(displays, key=lambda d: d["rule"]["disabled"])
+    return [d["rule"] for d in ordered]
+
+
+def apply(if_changed=False, dry_run=False):
+    values = settings()
+    displays = connected()
+    chosen = json.dumps(rules(values, displays))
+    fingerprint = hashlib.sha256(json.dumps([sorted(d["key"] for d in displays), values]).encode()).hexdigest()
+    if dry_run:
+        print(compositor("monitor-rules", "--dry-run", stdin=chosen), end="")
+        return
+    if if_changed and (not SETTINGS.exists() or (APPLIED.exists() and APPLIED.read_text() == fingerprint)):
+        return
+    compositor("monitor-rules", stdin=chosen)
+    APPLIED.write_text(fingerprint)
+
+
+def status():
+    values = settings()
+    print(json.dumps({"layout": values["layout"], "layouts": LAYOUTS, "scales": SCALES, "displays": connected()}))
+
+
+def change(update):
+    values = settings()
+    update(values)
+    save(values)
+    apply()
+    print("applied")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="tess display", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", required=True)
+    verbs.add_parser("status", help="the displays and settings as JSON")
+    verbs.add_parser("layout", help="how several displays are laid out").add_argument("layout", choices=LAYOUTS)
+    verb = verbs.add_parser("mode", help="a display's resolution and refresh rate")
+    verb.add_argument("output")
+    verb.add_argument("mode", metavar="WxH@Hz|preferred")
+    verb = verbs.add_parser("scale", help="a display's scale")
+    verb.add_argument("output")
+    verb.add_argument("scale", type=float, choices=SCALES)
+    verb = verbs.add_parser("power", help="turn one display off or on")
+    verb.add_argument("output")
+    verb.add_argument("state", choices=("on", "off"))
+    verb = verbs.add_parser("apply", help="apply the settings to the connected displays")
+    verb.add_argument("--if-changed", action="store_true", help="only when the displays or settings changed")
+    verb.add_argument("--dry-run", action="store_true", help="print the rules instead of applying them")
+    args = parser.parse_args()
+    try:
+        if args.verb == "status":
+            status()
+        elif args.verb == "apply":
+            apply(args.if_changed, args.dry_run)
+        elif args.verb == "layout":
+            change(lambda values: values.update(layout=args.layout))
+        else:
+            displays = connected()
+            display = find(displays, args.output)
+
+            def update(values):
+                own = values["displays"].setdefault(display["key"], {})
+                if args.verb == "mode":
+                    mode = normal(args.mode)
+                    if mode != "preferred" and mode not in display["modes"]:
+                        raise Failure(f"{display['name']} has no mode {args.mode}; it offers {', '.join(display['modes'])}")
+                    own["mode"] = mode
+                elif args.verb == "scale":
+                    own["scale"] = args.scale
+                else:
+                    own["off"] = args.state == "off"
+                    if all(values["displays"].get(d["key"], {}).get("off") for d in displays):
+                        raise Failure("at least one display must stay on")
+
+            change(update)
+    except Failure as failure:
+        print(f"tess display: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

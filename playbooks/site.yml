@@ -53,6 +53,8 @@
       tags: [clipboard]
     - role: alexkander.tesserarch.screenshots
       tags: [screenshots]
+    - role: alexkander.tesserarch.displays
+      tags: [displays]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

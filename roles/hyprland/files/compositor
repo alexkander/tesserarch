@@ -1,31 +1,98 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/usr/bin/env python3
 
-usage() {
-  cat <<'HELP'
-usage: compositor windows   the geometry of each window on the screens, one "x,y wxh" per line
+import json
+import subprocess
+import sys
+
+USAGE = """\
+usage: compositor windows         the geometry of each window on the screens, one "x,y wxh" per line
+       compositor monitors        the connected displays, as JSON
+       compositor monitor-rules [--dry-run]
+                                  apply the display rules read as JSON on stdin: a list of
+                                  {output, disabled, mode, position, scale, mirror}
 
 The one place tess commands ask Hyprland something; another compositor brings its own.
-HELP
-}
+"""
 
-windows() {
-  python3 - "$(hyprctl -j monitors)" "$(hyprctl -j clients)" <<'PY'
-import json, sys
-monitors, clients = json.loads(sys.argv[1]), json.loads(sys.argv[2])
-shown = {m[kind].get("id") for m in monitors for kind in ("activeWorkspace", "specialWorkspace")} - {None}
-for client in clients:
-    if client.get("mapped") and not client.get("hidden") and client["workspace"].get("id") in shown:
-        (x, y), (w, h) = client["at"], client["size"]
-        print(f"{x},{y} {w}x{h}")
-PY
-}
 
-case ${1:-} in
-  windows) windows ;;
-  -h | --help) usage ;;
-  *)
-    usage >&2
-    exit 2
-    ;;
-esac
+class Failure(Exception):
+    pass
+
+
+def hyprctl(*args):
+    done = subprocess.run(["hyprctl", *args], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Failure(done.stderr.strip() or done.stdout.strip() or "hyprctl failed; is Hyprland running?")
+    return done.stdout
+
+
+def windows():
+    monitors, clients = json.loads(hyprctl("-j", "monitors")), json.loads(hyprctl("-j", "clients"))
+    shown = {m[kind].get("id") for m in monitors for kind in ("activeWorkspace", "specialWorkspace")} - {None}
+    for client in clients:
+        if client.get("mapped") and not client.get("hidden") and client["workspace"].get("id") in shown:
+            (x, y), (w, h) = client["at"], client["size"]
+            print(f"{x},{y} {w}x{h}")
+
+
+def monitors():
+    found = []
+    for monitor in json.loads(hyprctl("monitors", "all", "-j")):
+        if monitor["name"].startswith("HEADLESS"):
+            continue
+        modes = []
+        for mode in monitor.get("availableModes", []):
+            text = mode.removesuffix("Hz")
+            if text not in modes:
+                modes.append(text)
+        found.append({
+            "name": monitor["name"], "order": monitor["id"], "description": monitor.get("description", ""),
+            "make": monitor.get("make", ""), "model": monitor.get("model", ""),
+            "enabled": not monitor.get("disabled", False),
+            "mirrorOf": "" if monitor.get("mirrorOf") in (None, "none") else monitor["mirrorOf"],
+            "width": monitor["width"], "height": monitor["height"], "rate": monitor["refreshRate"],
+            "scale": monitor.get("scale", 1), "modes": modes,
+        })
+    print(json.dumps(found))
+
+
+def lua(rule):
+    if rule["disabled"]:
+        return f'hl.monitor({{ output = "{rule["output"]}", disabled = true }})'
+    parts = [f'output = "{rule["output"]}"', f'mode = "{rule["mode"]}"', f'position = "{rule["position"]}"',
+             f'scale = {rule["scale"]}']
+    if rule.get("mirror"):
+        parts.append(f'mirror = "{rule["mirror"]}"')
+    return "hl.monitor({ " + ", ".join(parts) + " })"
+
+
+def monitor_rules(dry_run):
+    lines = [lua(rule) for rule in json.load(sys.stdin)]
+    if dry_run:
+        print("\n".join(lines))
+        return
+    for line in lines:
+        hyprctl("eval", line)
+
+
+def main(argv):
+    try:
+        if argv == ["windows"]:
+            windows()
+        elif argv == ["monitors"]:
+            monitors()
+        elif argv[:1] == ["monitor-rules"] and argv[1:] in ([], ["--dry-run"]):
+            monitor_rules(argv[1:] == ["--dry-run"])
+        elif argv in (["-h"], ["--help"]):
+            sys.stdout.write(USAGE)
+        else:
+            sys.stderr.write(USAGE)
+            return 2
+    except Failure as failure:
+        print(f"compositor: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
