@@ -94,6 +94,13 @@ ShellRoot {
     compositor: compositor
   }
 
+  Sysmon {
+    id: sysmon
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
+    compositor: compositor
+  }
+
   Notifications {
     id: notifications
     theme: theme
@@ -216,6 +223,59 @@ ShellRoot {
             verticalCenter: parent.verticalCenter
           }
           spacing: 14
+
+          Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 10
+
+            Repeater {
+              model: sysmon.gauges
+
+              Item {
+                id: gauge
+                required property var modelData
+                width: gaugeRow.implicitWidth
+                height: gaugeRow.implicitHeight
+
+                Row {
+                  id: gaugeRow
+                  spacing: 4
+
+                  Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: gauge.modelData.colour
+                    opacity: 0.85
+                    font.family: "Font Awesome 7 Free"
+                    font.weight: Font.Black
+                    font.pixelSize: 10
+                    text: gauge.modelData.glyph
+                  }
+
+                  Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 26
+                    height: 6
+                    radius: 3
+                    color: theme.lighterBackground
+
+                    Rectangle {
+                      width: parent.width * Math.max(0.04, Math.min(1, gauge.modelData.level))
+                      height: parent.height
+                      radius: parent.radius
+                      color: gauge.modelData.colour
+                    }
+                  }
+                }
+
+                MouseArea {
+                  anchors.fill: parent
+                  anchors.margins: -4
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: sysmon.toggle()
+                }
+              }
+            }
+          }
 
           Text {
             anchors.verticalCenter: parent.verticalCenter

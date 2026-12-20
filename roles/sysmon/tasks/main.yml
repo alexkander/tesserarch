@@ -1,0 +1,14 @@
+---
+- name: Create the tess command directory
+  ansible.builtin.file:
+    path: "{{ sysmon_tess_dir }}"
+    state: directory
+    mode: "0755"
+  tags: [sysmon]
+
+- name: Install tess sysmon
+  ansible.builtin.copy:
+    src: sysmon
+    dest: "{{ sysmon_tess_dir }}/sysmon"
+    mode: "0755"
+  tags: [sysmon]
