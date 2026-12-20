@@ -1,0 +1,12 @@
+---
+- name: Install or remove the kubernetes module
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.modules
+    tasks_from: packages
+    apply:
+      tags: [kubernetes]
+  vars:
+    modules_package_name: kubernetes
+    modules_package_pacman: "{{ kubernetes_pacman }}"
+    modules_package_aur: "{{ kubernetes_aur }}"
+  tags: [kubernetes]

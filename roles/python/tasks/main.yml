@@ -1,0 +1,11 @@
+---
+- name: Install or remove the python module
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.modules
+    tasks_from: packages
+    apply:
+      tags: [python]
+  vars:
+    modules_package_name: python
+    modules_package_pacman: "{{ python_pacman }}"
+  tags: [python]

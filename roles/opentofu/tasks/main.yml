@@ -1,0 +1,11 @@
+---
+- name: Install or remove the opentofu module
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.modules
+    tasks_from: packages
+    apply:
+      tags: [opentofu]
+  vars:
+    modules_package_name: opentofu
+    modules_package_pacman: "{{ opentofu_pacman }}"
+  tags: [opentofu]

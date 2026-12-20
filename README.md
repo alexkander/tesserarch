@@ -72,6 +72,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Recent files | kept by GTK apps and LibreOffice as usual; with `recent_files_remember: false` their lists are turned off and the recorded history removed | — |
 | Tmux (module `tmux`) | Omarchy's tmux keys and theme (prefix `Ctrl + Space`); sessions saved every 5 minutes by tmux-resurrect and continuum and restored when tmux starts, Claude Code as `claude --continue`; `tess tmux` attaches to the last used session, after a reboot once the restore is done | `SUPER + ALT + RETURN` |
 | Runtimes (module `mise`) | [mise](https://mise.jdx.dev) for per-user runtimes and tools, such as Node or pnpm, its shims on the desktop's and a login shell's `PATH`, and the tools a layer lists in `mise_tools` installed at their latest version; the updates panel lists and updates them | — |
+| Developer tools (modules `python`, `ansible`, `kubernetes`, `opentofu`, `opencode`) | uv and Poetry; ansible-lint; kubectl, Helm, Flux, the Kubernetes Python client and Freelens; OpenTofu; opencode | — |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -143,6 +144,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Optional modules | `tess module` | `modules` | the machine's choice in `~/.config/tesserarch/modules.yml`; a module's bindings in `~/.config/hypr/modules/` |
 | Tmux | [tmux](https://github.com/tmux/tmux), with [tpm](https://github.com/tmux-plugins/tpm), [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect) and [tmux-continuum](https://github.com/tmux-plugins/tmux-continuum) at pinned versions | `tmux`, a module | the saved sessions in `~/.local/share/tmux/resurrect` stay when the module is removed |
 | Runtimes | [mise](https://mise.jdx.dev) | `mise`, a module | the tools stay in `~/.local/share/mise` and `~/.config/mise` when the module is removed; a module's login-shell settings go in `~/.config/tesserarch/profile.d/` |
+| Developer tools | [uv](https://github.com/astral-sh/uv), [Poetry](https://python-poetry.org), [ansible-lint](https://github.com/ansible/ansible-lint), [kubectl](https://kubernetes.io), [Helm](https://helm.sh), [Flux](https://fluxcd.io), [the Kubernetes Python client](https://github.com/kubernetes-client/python), [Freelens](https://github.com/freelensapp/freelens), [OpenTofu](https://opentofu.org), [opencode](https://opencode.ai) | `python`, `ansible`, `kubernetes`, `opentofu`, `opencode`, modules | each installs its packages and removes them when turned off |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -228,7 +230,12 @@ on that machine, so a program or a configuration put there by other means stays.
 
 | Module | What it adds |
 | --- | --- |
+| `ansible` | ansible-lint |
+| `kubernetes` | kubectl, Helm, Flux, the Kubernetes Python client, and Freelens from the AUR |
 | `mise` | mise, its shims on the `PATH` and the tools in `mise_tools` |
+| `opencode` | opencode, the AI coding agent for the terminal |
+| `opentofu` | OpenTofu |
+| `python` | uv and Poetry |
 | `tmux` | tmux with Omarchy's keys and theme, sessions that survive a reboot, `tess tmux` and its binding |
 
 ## Future features
@@ -352,6 +359,11 @@ weather panel names it.
 | PipeWire | MIT, LGPL-2.1-or-later |
 | WirePlumber, brightnessctl, grim, slurp, wf-recorder, tpm, tmux-resurrect, tmux-continuum, mise | MIT |
 | tmux | ISC (BSD-style) |
+| kubectl, Helm, Flux, the Kubernetes Python client | Apache-2.0 |
+| OpenTofu | MPL-2.0 |
+| opencode, Poetry, Freelens | MIT |
+| uv | MIT or Apache-2.0 |
+| ansible-lint | GPL-3.0-or-later |
 | satty | MPL-2.0 |
 | playerctl | LGPL-3.0-only |
 | NetworkManager | GPL-2.0-or-later, LGPL-2.1-or-later |

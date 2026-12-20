@@ -1,0 +1,3 @@
+---
+kubernetes_pacman: [kubectl, helm, fluxcd, python-kubernetes]
+kubernetes_aur: [freelens-bin]

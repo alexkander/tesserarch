@@ -69,6 +69,16 @@
       tags: [tmux]
     - role: alexkander.tesserarch.mise
       tags: [mise]
+    - role: alexkander.tesserarch.python
+      tags: [python]
+    - role: alexkander.tesserarch.ansible
+      tags: [ansible]
+    - role: alexkander.tesserarch.kubernetes
+      tags: [kubernetes]
+    - role: alexkander.tesserarch.opentofu
+      tags: [opentofu]
+    - role: alexkander.tesserarch.opencode
+      tags: [opencode]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

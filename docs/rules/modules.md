@@ -12,6 +12,8 @@ packages, files, services and bindings. Everything else is in every machine.
   nothing is removed, so a machine that never had the module keeps the same program or files
   installed by other means.
 
+- **A module of packages alone** includes `roles/modules/tasks/packages.yml` with its name and
+  package lists, which marks, installs and removes it (`roles/python/` shows how).
 - **Removing undoes installing.** `remove.yml` takes away what `install.yml` put: its packages
   (`--recursive`, so their own dependencies go too), its files, units and bindings. What the user
   made with it (data, a device ID, a list kept on the machine) stays for next time unless keeping it

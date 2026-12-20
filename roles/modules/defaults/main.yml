@@ -1,8 +1,14 @@
 ---
 modules_available:
+  ansible: "ansible-lint, to check Ansible playbooks and roles"
+  kubernetes: "kubectl, Helm, Flux, the Kubernetes Python client and Freelens"
   mise: "mise for per-user runtimes and tools, its shims on the PATH, and the tools in mise_tools"
+  opencode: "opencode, the AI coding agent for the terminal"
+  opentofu: "OpenTofu, to describe infrastructure as code"
+  python: "uv and Poetry, to manage Python projects and their environments"
   tmux: "tmux with Omarchy's keys, sessions that survive a reboot, and tess tmux"
 modules_available_extra: {}
 modules_settings_dir: "{{ ansible_facts.env.XDG_CONFIG_HOME | default(ansible_facts.env.HOME ~ '/.config', true) }}/tesserarch"
 modules_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+modules_state_dir: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules"
 modules_repo_dir: "{{ inventory_dir | default('', true) | dirname }}"

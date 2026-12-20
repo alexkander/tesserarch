@@ -1,0 +1,11 @@
+---
+- name: Install or remove the ansible module
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.modules
+    tasks_from: packages
+    apply:
+      tags: [ansible]
+  vars:
+    modules_package_name: ansible
+    modules_package_pacman: "{{ ansible_pacman }}"
+  tags: [ansible]

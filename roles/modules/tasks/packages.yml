@@ -1,0 +1,55 @@
+---
+- name: Look on this machine for the module {{ modules_package_name }}
+  ansible.builtin.stat:
+    path: "{{ modules_state_dir }}/{{ modules_package_name }}"
+  register: modules_package_installed
+
+- name: Install the module {{ modules_package_name }}
+  when: modules_package_name in modules | default([])
+  block:
+    - name: Create the directory of the modules installed here
+      ansible.builtin.file:
+        path: "{{ modules_state_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Mark as installed here the module {{ modules_package_name }}
+      ansible.builtin.copy:
+        dest: "{{ modules_state_dir }}/{{ modules_package_name }}"
+        content: ""
+        force: false
+        mode: "0644"
+
+    - name: Install with pacman the packages of the module {{ modules_package_name }}
+      ansible.builtin.include_role:
+        name: alexkander.tesserarch.packages
+        tasks_from: pacman
+        apply:
+          tags: [always]
+      vars:
+        packages_pacman_wanted: "{{ modules_package_pacman | default([]) }}"
+
+    - name: Install from the AUR the packages of the module {{ modules_package_name }}
+      ansible.builtin.include_role:
+        name: alexkander.tesserarch.packages
+        tasks_from: aur
+        apply:
+          tags: [always]
+      vars:
+        packages_aur_wanted: "{{ modules_package_aur | default([]) }}"
+      when: modules_package_aur | default([]) | length > 0
+
+- name: Remove the module {{ modules_package_name }}
+  when: modules_package_name not in modules | default([]) and modules_package_installed.stat.exists
+  block:
+    - name: Remove the packages of the module {{ modules_package_name }}
+      community.general.pacman:
+        name: "{{ modules_package_pacman | default([]) + modules_package_aur | default([]) }}"
+        state: absent
+        extra_args: --recursive
+      become: true
+
+    - name: Unmark the module {{ modules_package_name }}
+      ansible.builtin.file:
+        path: "{{ modules_state_dir }}/{{ modules_package_name }}"
+        state: absent

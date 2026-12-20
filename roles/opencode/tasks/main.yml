@@ -1,0 +1,11 @@
+---
+- name: Install or remove the opencode module
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.modules
+    tasks_from: packages
+    apply:
+      tags: [opencode]
+  vars:
+    modules_package_name: opencode
+    modules_package_pacman: "{{ opencode_pacman }}"
+  tags: [opencode]
