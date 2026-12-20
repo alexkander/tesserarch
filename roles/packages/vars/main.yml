@@ -1,3 +1,9 @@
 ---
 packages_pacman_wanted: "{{ packages_pacman + packages_pacman_extra }}"
 packages_aur_wanted: "{{ packages_aur + packages_aur_extra }}"
+packages_default_app_pairs: >-
+  {{ (packages_default_apps | dict2items | subelements('value'))
+     + (packages_default_apps_extra | dict2items | subelements('value')) }}
+packages_default_app_by_type: >-
+  {{ dict(packages_default_app_pairs | map(attribute='1')
+     | zip(packages_default_app_pairs | map(attribute='0.key'))) }}

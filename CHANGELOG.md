@@ -7,7 +7,8 @@ layer pins a version, and a major version tells it the release needs something f
 
 - The collection `alexkander.tesserarch` and its bootstrap: Ansible installed, the collection
   installed from the clone, the playbook run against this machine.
-- Packages from the official repositories, and from the AUR through yay; a layer adds its own.
+- Packages from the official repositories, and from the AUR through yay; a layer adds its own,
+  and chooses the app that opens each file type.
 - The firmware, microcode and GPU drivers the machine's devices need, NVIDIA's included.
 - Restore points: snapper snapshots of `/` before and after every package transaction and every run,
   hourly ones, all bootable from Limine's menu.

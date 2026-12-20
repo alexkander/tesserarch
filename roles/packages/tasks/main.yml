@@ -12,3 +12,16 @@
     apply:
       tags: [packages]
   tags: [packages]
+
+- name: Open each file type with its default app
+  community.general.ini_file:
+    path: "{{ ansible_facts.env.XDG_CONFIG_HOME | default(ansible_facts.env.HOME ~ '/.config', true) }}/mimeapps.list"
+    section: Default Applications
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    mode: "0644"
+  loop: "{{ packages_default_app_by_type | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  tags: [packages]

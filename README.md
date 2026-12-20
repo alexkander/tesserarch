@@ -490,6 +490,7 @@ A layer adds to the base through variables, so the base's own values stay as the
 | --- | --- |
 | `packages_pacman_extra`, `packages_aur_extra` | packages installed after the base's own |
 | `packages_aur_nocheck` | AUR packages built without running their tests |
+| `packages_default_apps_extra` | the app that opens each file type, by its desktop file, as `{librewolf.desktop: [x-scheme-handler/http, x-scheme-handler/https, text/html]}` |
 | `dotfiles_overlay_dirs` | directories copied over the dotfiles, in order: a file at the same path replaces the base's |
 | `theme_name` | `catppuccin` (dark, the default) or `catppuccin-latte` (light) |
 | `theme_palette_extra` | colours changed over the theme's palette, as `{accent: "#f5a97f"}` |
