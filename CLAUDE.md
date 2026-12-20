@@ -14,7 +14,6 @@ work reaches it, as the table says, and before calling that work done.
 | [docs/rules/modules.md](docs/rules/modules.md) | Adding or changing an optional module: what install and remove do, where it is offered |
 | [docs/layers.md](docs/layers.md) | Changing what a layer can do, or `tess layer` and its template in `roles/layer/` |
 | [docs/thermal-tests.md](docs/thermal-tests.md) | Running or comparing a thermal test with `tools/thermal-test` |
-| [docs/keyboard.md](docs/keyboard.md) | Changing the `qmk` module, `tess keyboard` or its panel |
 | [docs/local-services.md](docs/local-services.md) | Adding or changing a predefined local service in `roles/docker/files/services/` |
 | [docs/rules/panels.md](docs/rules/panels.md) | Adding or changing anything in Quickshell: the bar, a panel, a menu or a picker |
 | [docs/rules/comments.md](docs/rules/comments.md) | Adding or changing a comment in code or configuration |

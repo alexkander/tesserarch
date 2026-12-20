@@ -85,7 +85,6 @@ machine, make a layer ([docs/layers.md](docs/layers.md)).
 | NAS shares (module `nfs`) | `tess nfs add`, `list` and `remove`: NFS shares mounted on first access, released after ten idle minutes or when their server goes away, and pinned in the file manager's sidebar (see below) | — |
 | Synced folders (module `sync`) | the bar's arrows, shown once a folder or device is added, turning while something transfers and red on an error; its panel lists the folders and devices (see below) | `SUPER + CTRL + ALT + Y`; arrows or `j`/`k` move, `Enter` opens the folder |
 | AWS SSO (module `aws`) | a panel with the SSO profiles in `~/.aws/config`, each with whether its login is still valid; `Enter` runs `aws sso login` for it, which opens the browser, and a notification reports the result. Profiles are added with `aws configure sso`, or listed by a layer in `aws_sso_sessions` and `aws_sso_profiles`; `tess aws list` and `tess aws login <profile>` do the same from a terminal | `SUPER + SHIFT + A`; arrows or `j`/`k` move, `Enter` logs in |
-| QMK keyboards (module `qmk`) | builds, flashes and draws the QMK keyboards a layer declares in `qmk_boards`, with its own keymaps, through `tess keyboard`; a panel shows each keyboard's layers ([docs/keyboard.md](docs/keyboard.md)) | each keyboard's `shortcut`; `←`/`→` or a digit change the layer |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -169,7 +168,6 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | NAS shares | [nfs-utils](https://linux-nfs.org), systemd automounts in `/etc/fstab`, `tess nfs`; `nfs-mounts-release` on every network change | `nfs`, a module | the shares are this machine's, in `/etc/nfs-mounts/shares.json`; disabling the module waits until none is left |
 | Synced folders | [Syncthing](https://syncthing.net) as a user service, `tess sync`; the panel, [Quickshell](https://quickshell.org) | `sync`, a module; `bar` | the device ID is generated once and kept; anonymous usage reporting declined |
 | AWS SSO | the [AWS CLI](https://aws.amazon.com/cli/), `tess aws`; the panel, [Quickshell](https://quickshell.org) | `aws`, a module; `bar` | the login state comes from the CLI's token cache, never the network; removing the module keeps `~/.aws/config` |
-| QMK keyboards | the [QMK](https://qmk.fm) CLI and toolchain, [`qmk_firmware`](https://github.com/qmk/qmk_firmware) at a pinned release, [keymap-drawer](https://github.com/caksoylar/keymap-drawer) through uv, `tess keyboard`; the panel, [Quickshell](https://quickshell.org), with PNGs from [librsvg](https://gitlab.gnome.org/GNOME/librsvg) | `qmk`, a module; `bar` | the keymaps are the layer's, in its `qmk/` userspace; removing the module removes the checkout |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -437,7 +435,6 @@ on that machine, so a program or a configuration put there by other means stays.
 | `opencode` | opencode, the AI coding agent for the terminal |
 | `opentofu` | OpenTofu |
 | `python` | uv and Poetry |
-| `qmk` | the QMK toolchain, `qmk_firmware` at a pinned release, keymap-drawer, `tess keyboard`, the layout panel and a binding per keyboard in `qmk_boards` |
 | `rclone` | rclone, to copy and sync files with cloud storage and remote machines |
 | `sync` | Syncthing, `tess sync`, and the bar's arrows and panel |
 | `tailnet` | Tailscale, `tess tailnet`, the subnet routes per network, and the bar's shield and panel |
@@ -516,7 +513,6 @@ it can hold. A layer adds to the base through variables, so the base's own value
 | `backup_repositories`, `backup_kept_elsewhere` | folders under `~` with git repositories, whose unpushed work the backup warns about, and folders another copy keeps; both stay out of the backup |
 | `modules` | the optional modules a new machine has, as `[tmux]`; a machine's own `~/.config/tesserarch/modules.yml` wins |
 | `modules_off` | the modules on by default that a new machine leaves out, as `[weather]`; the machine's own file wins here too |
-| `qmk_boards` | the QMK keyboards the `qmk` module builds, flashes and shows, with their keymaps in the layer's `qmk/` ([docs/keyboard.md](docs/keyboard.md)) |
 | `mise_tools`, `mise_tools_extra` | the tools the `mise` module installs with `mise use --global`, as `[node, pnpm]` |
 | `modules_available_extra` | modules the layer offers, by name with a one-line description |
 | `greeter_autologin` | `true` logs the user into the desktop at boot, without the login screen |
@@ -581,9 +577,6 @@ weather panel names it.
 | PyYAML | MIT |
 | AWS CLI | Apache-2.0 |
 | Syncthing | MPL-2.0 |
-| QMK CLI, keymap-drawer | MIT |
-| QMK firmware | GPL-2.0-or-later |
-| librsvg | LGPL-2.1-or-later |
 | nfs-utils | GPL-2.0-or-later |
 | NetworkManager-openvpn, AWS Client VPN's OpenVPN | GPL-2.0-or-later, GPL-2.0 |
 | Fcitx5 | LGPL-2.1-or-later |
