@@ -1,0 +1,76 @@
+{
+  "script": "guided",
+  "archinstall-language": "English",
+  "locale_config": {
+    "kb_layout": "us",
+    "sys_lang": "en_US",
+    "sys_enc": "UTF-8"
+  },
+  "disk_config": {
+    "config_type": "default_layout",
+    "device_modifications": [
+      {
+        "device": "/dev/vda",
+        "wipe": true,
+        "partitions": [
+          {
+            "obj_id": "boot",
+            "status": "create",
+            "type": "primary",
+            "start": { "value": 1, "unit": "MiB", "sector_size": { "value": 512, "unit": "B" } },
+            "size": { "value": 1, "unit": "GiB", "sector_size": { "value": 512, "unit": "B" } },
+            "fs_type": "fat32",
+            "mountpoint": "/boot",
+            "mount_options": [],
+            "flags": ["boot", "esp"],
+            "dev_path": null,
+            "btrfs": []
+          },
+          {
+            "obj_id": "root",
+            "status": "create",
+            "type": "primary",
+            "start": { "value": 1025, "unit": "MiB", "sector_size": { "value": 512, "unit": "B" } },
+            "size": { "value": "@ROOT_MIB@", "unit": "MiB", "sector_size": { "value": 512, "unit": "B" } },
+            "fs_type": "btrfs",
+            "mountpoint": null,
+            "mount_options": ["compress=zstd"],
+            "flags": [],
+            "dev_path": null,
+            "btrfs": [
+              { "name": "@", "mountpoint": "/" },
+              { "name": "@home", "mountpoint": "/home" },
+              { "name": "@log", "mountpoint": "/var/log" },
+              { "name": "@pkg", "mountpoint": "/var/cache/pacman/pkg" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "bootloader_config": {
+    "bootloader": "Limine",
+    "uki": false,
+    "removable": true
+  },
+  "swap": {
+    "enabled": true,
+    "algorithm": "zstd"
+  },
+  "hostname": "tesserarch",
+  "profile_config": {
+    "profile": {
+      "main": "Minimal"
+    }
+  },
+  "audio_config": {
+    "audio": "pipewire"
+  },
+  "kernels": ["linux"],
+  "network_config": {
+    "type": "nm"
+  },
+  "packages": ["git", "openssh"],
+  "ntp": true,
+  "timezone": "Europe/Madrid"
+}

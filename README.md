@@ -541,6 +541,25 @@ bind(mainMod .. " + B", "Browser", hl.dsp.exec_cmd("librewolf"))
 measures how a machine cools under sustained CPU load and compares runs, for judging new thermal
 paste, a cleaned fan or another kernel by numbers ([docs/thermal-tests.md](docs/thermal-tests.md)).
 
+## Trying it in a VM
+
+`vm/` runs the base in a QEMU/KVM virtual machine before real hardware. On the host:
+
+```bash
+sudo pacman -S --needed qemu-desktop edk2-ovmf libarchive jq
+ssh-keygen -t ed25519 -N '' -C tesserarch-vm -f ~/.ssh/tesserarch-vm
+vm/vm.sh fetch       # the latest Arch ISO, its checksum verified
+vm/vm.sh base        # a clean minimal Arch, installed unattended by archinstall, kept read-only
+vm/vm.sh fresh       # a throwaway copy of it, booted with 3D (virgl), which Hyprland needs
+vm/vm.sh ssh         # a shell in it, to clone the base and run ./bootstrap.sh
+```
+
+The disks, the ISO and the firmware variables live in `~/.local/share/tesserarch-vm`, never in
+the clone. The guest's user is `arch`; its password comes from `VM_USER_PASSWORD`, a `.env` file in
+the clone (ignored by git) or a prompt. `vm/vm.sh` without arguments lists every command and
+setting, and `vm/qmp.py` types into the guest's console and takes screenshots of it (with
+ImageMagick).
+
 ## Credits
 
 tesserarch ships none of these programs: it installs them from Arch's repositories and the AUR,

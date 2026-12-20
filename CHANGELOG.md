@@ -55,6 +55,7 @@ layer pins a version, and a major version tells it the release needs something f
 - `tess layer new`, which starts a layer pinned to the base's release, and a guide to what a layer
   holds, `docs/layers.md`.
 - `tools/thermal-test`, to measure and compare how a machine cools under load.
+- `vm/`, to try the base in a QEMU/KVM virtual machine from a clean, unattended Arch install.
 - The `qmk` module: build, flash, draw and show the QMK keyboards a layer declares.
 - The `compose_key` module: `Shift + Caps Lock` as Compose, with Omarchy's emoji sequences.
 - The `mise` module: mise, its shims on the `PATH`, and the tools a layer lists.

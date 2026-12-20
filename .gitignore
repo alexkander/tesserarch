@@ -1,3 +1,4 @@
 .collections/
 .ansible/
 __pycache__/
+.env
