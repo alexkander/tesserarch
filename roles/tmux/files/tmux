@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+usage: tess tmux [<name>]
+
+  tess tmux          attach to the last used session; after a reboot, restore the
+                     saved sessions first and attach to the one that was active
+  tess tmux <name>   attach to session <name>, creating it in the current
+                     directory when it does not exist
+  tess tmux --names  the running and saved session names, one per line
+
+  tess tmux [<name>] --window <dir> [--no-attach] -- <command>...
+                     the same, with a window in <dir> running <command> in that
+                     session, or the window already running it there selected;
+                     --no-attach only prepares it and prints the session name
+
+Inside tmux it switches the client instead of nesting a second tmux.
+EOF
+}
+
+resurrect_dir=${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect
+resurrect_last=$resurrect_dir/last
+restored_marker=$resurrect_dir/tess-restored
+restore_timeout=${TESS_TMUX_RESTORE_TIMEOUT:-30}
+
+server_running() { tmux list-sessions >/dev/null 2>&1; }
+
+has_session() { tmux has-session -t "=$1" 2>/dev/null; }
+
+saved_state() { [[ -s $resurrect_last ]]; }
+
+saved_active() {
+  awk -F'\t' '$1 == "state" { print $2; exit }' "$resurrect_last" 2>/dev/null || true
+}
+
+last_used() {
+  tmux list-sessions -F '#{session_last_attached} #{session_activity} #{session_name}' 2>/dev/null |
+    sort -k1,1nr -k2,2nr | head -n 1 | cut -d' ' -f3-
+}
+
+names() {
+  {
+    tmux list-sessions -F '#{session_name}' 2>/dev/null || true
+    awk -F'\t' '$1 == "pane" { print $2 }' "$resurrect_last" 2>/dev/null || true
+  } | sort -u
+}
+
+start_and_restore() {
+  # Waiting runs no tmux command: continuum takes any other tmux process for a second server and skips the restore.
+  rm -f "$restored_marker"
+  # Named 0 because that is the session tmux-resurrect replaces when it restores from scratch.
+  tmux new-session -d -s 0 -c "$HOME"
+  local waited=0
+  until [[ -e $restored_marker ]]; do
+    if ((waited >= restore_timeout * 10)); then
+      echo "tess tmux: the saved sessions were not restored within ${restore_timeout}s" >&2
+      return 0
+    fi
+    sleep 0.1
+    waited=$((waited + 1))
+  done
+}
+
+usage_error() {
+  [[ -n ${1:-} ]] && echo "tess tmux: $1" >&2
+  usage >&2
+  exit 2
+}
+
+name="" window_dir="" attach=true command=()
+while (($#)); do
+  case $1 in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --names)
+      names
+      exit 0
+      ;;
+    --window)
+      (($# >= 2)) || usage_error "--window needs a directory"
+      window_dir=$2
+      shift 2
+      ;;
+    --no-attach)
+      attach=false
+      shift
+      ;;
+    --)
+      shift
+      command=("$@")
+      break
+      ;;
+    -*) usage_error "unknown option $1" ;;
+    *)
+      [[ -z $name ]] || usage_error
+      name=$1
+      shift
+      ;;
+  esac
+done
+
+if [[ -n $window_dir ]]; then
+  ((${#command[@]})) || usage_error "--window needs a command after --"
+  [[ -d $window_dir ]] || usage_error "no such directory: $window_dir"
+  window_dir=$(realpath "$window_dir")
+elif ((${#command[@]})) || ! $attach; then
+  usage_error "a command and --no-attach go with --window"
+fi
+if [[ $name == *[.:]* ]]; then
+  echo "tess tmux: a session name cannot contain '.' or ':'" >&2
+  exit 2
+fi
+
+open_window() {
+  local session=$1 program=${command[0]##*/} id current path
+  while read -r id current path; do
+    if [[ $current == "$program" && $path == "$window_dir" ]]; then
+      tmux select-window -t "$id"
+      return
+    fi
+  done < <(tmux list-panes -s -t "=$session" \
+    -F '#{window_id} #{pane_current_command} #{pane_current_path}')
+  tmux new-window -t "=$session:" -c "$window_dir" "${command[@]}"
+}
+
+restored=false
+if ! server_running && saved_state; then
+  start_and_restore
+  restored=true
+fi
+
+if [[ -n ${TMUX:-} && -z $name && -z $window_dir ]]; then
+  if ! tmux switch-client -l 2>/dev/null; then
+    echo "tess tmux: there is no other session to switch to" >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+window_done=false
+start_dir=${window_dir:-$PWD}
+new_session=(tmux new-session -d -P -F '#{session_name}' -c "$start_dir")
+if [[ -n $name ]]; then
+  target=$name
+  if ! has_session "$name"; then
+    "${new_session[@]}" -s "$name" "${command[@]}" >/dev/null
+    window_done=true
+  fi
+elif [[ -n ${TMUX:-} ]]; then
+  target=$(tmux display-message -p '#{session_name}')
+elif ! server_running; then
+  target=$("${new_session[@]}" "${command[@]}")
+  window_done=true
+else
+  target=""
+  if $restored; then
+    target=$(saved_active)
+    [[ -n $target ]] && ! has_session "$target" && target=""
+  fi
+  [[ -n $target ]] || target=$(last_used)
+fi
+
+if [[ -n $window_dir ]] && ! $window_done; then
+  open_window "$target"
+fi
+
+if ! $attach; then
+  printf '%s\n' "$target"
+  exit 0
+fi
+if [[ -n ${TMUX:-} ]]; then
+  exec tmux switch-client -t "=$target"
+fi
+exec tmux attach-session -t "=$target"

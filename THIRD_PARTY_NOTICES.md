@@ -7,6 +7,7 @@
 | File | What comes from Omarchy |
 | --- | --- |
 | `roles/hyprland/files/hyprland.lua` | A few settings and the key-sending helper of Omarchy's Hyprland configuration |
+| `roles/tmux/files/tmux.conf` | Omarchy's `tmux.conf`: its key bindings and theme, with the help popup changed and this repo's settings added at the end |
 | `roles/theme/vars/catppuccin.yml`, `roles/theme/vars/catppuccin-latte.yml` | The colour names and values of Omarchy's `catppuccin` and `catppuccin-latte` themes |
 
 ```

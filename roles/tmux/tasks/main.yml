@@ -1,0 +1,22 @@
+---
+- name: Look for the tmux module on this machine
+  ansible.builtin.stat:
+    path: "{{ tmux_marker }}"
+  register: tmux_installed
+  tags: [tmux]
+
+- name: Install the tmux module
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags: [tmux]
+  when: "'tmux' in modules | default([])"
+  tags: [tmux]
+
+- name: Remove the tmux module
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [tmux]
+  when: "'tmux' not in modules | default([]) and tmux_installed.stat.exists"
+  tags: [tmux]

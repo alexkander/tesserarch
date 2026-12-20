@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+save="$(dirname "$(readlink -f "$0")")/plugins/tmux-resurrect/scripts/save.sh"
+lock="${TMUX:+${TMUX%%,*}.tess-save.lock}"
+lock="${lock:-${XDG_RUNTIME_DIR:-/tmp}/tess-resurrect-save.lock}"
+
+exec 9>"$lock"
+flock --nonblock 9 || exit 0
+status=0
+"$save" "$@" || status=$?
+# resurrect names a save after its second: a save started within this one would remove this file.
+ns=$(date +%N)
+sleep "0.$(printf '%09d' $((1000000000 - 10#$ns)))"
+exit "$status"

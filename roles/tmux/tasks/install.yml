@@ -1,0 +1,88 @@
+---
+- name: Create the directory of the modules installed here
+  ansible.builtin.file:
+    path: "{{ tmux_marker | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Mark the tmux module as installed here
+  ansible.builtin.copy:
+    dest: "{{ tmux_marker }}"
+    content: ""
+    force: false
+    mode: "0644"
+
+- name: Install tmux, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [tmux]
+  vars:
+    packages_pacman_wanted: "{{ tmux_pacman }}"
+
+- name: Create the tmux plugin directory
+  ansible.builtin.file:
+    path: "{{ tmux_config_dir }}/plugins"
+    state: directory
+    mode: "0755"
+
+- name: Clone the tmux plugins at their pinned versions
+  ansible.builtin.git:
+    repo: "{{ item.repo }}"
+    dest: "{{ tmux_config_dir }}/plugins/{{ item.name }}"
+    version: "{{ item.version }}"
+  loop: "{{ tmux_plugins }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+  register: tmux_plugins_cloned
+
+- name: Install the wrapper that runs tmux-resurrect's saves one at a time
+  ansible.builtin.copy:
+    src: tess-resurrect-save
+    dest: "{{ tmux_config_dir }}/tess-resurrect-save"
+    mode: "0755"
+
+- name: Install the tmux configuration
+  ansible.builtin.copy:
+    src: tmux.conf
+    dest: "{{ tmux_config_dir }}/tmux.conf"
+    mode: "0644"
+  register: tmux_config_installed
+
+# tmux reads its configuration only when the server starts; source-file keeps the sessions and never starts a server.
+- name: Reload a running tmux server's configuration
+  ansible.builtin.shell: |
+    if tmux list-sessions >/dev/null 2>&1; then
+      tmux source-file {{ (tmux_config_dir ~ '/tmux.conf') | quote }}
+      echo reloaded
+    fi
+  args:
+    executable: /bin/bash
+  register: tmux_reloaded
+  changed_when: "'reloaded' in tmux_reloaded.stdout"
+  when: tmux_plugins_cloned is changed or tmux_config_installed is changed
+
+- name: Create the tess command directory
+  ansible.builtin.file:
+    path: "{{ tmux_tess_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Install tess tmux
+  ansible.builtin.copy:
+    src: tmux
+    dest: "{{ tmux_tess_dir }}/tmux"
+    mode: "0755"
+
+- name: Create the directory of the modules' bindings
+  ansible.builtin.file:
+    path: "{{ tmux_bindings | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Install the tmux binding
+  ansible.builtin.copy:
+    src: tmux.lua
+    dest: "{{ tmux_bindings }}"
+    mode: "0644"

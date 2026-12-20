@@ -70,6 +70,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | System keyring | GNOME Keyring as the place apps keep their secrets (browsers' keys, VS Code's sign-ins), unlocked by the login password | — |
 | Git and SSH | git set for a linear history (`pull.rebase`, `merge.ff=only`, `main` first); `tess git identity` sets your name and email with the machine in parentheses, `tess ssh-key new <name>` one key per destination (see below) | — |
 | Recent files | kept by GTK apps and LibreOffice as usual; with `recent_files_remember: false` their lists are turned off and the recorded history removed | — |
+| Tmux (module `tmux`) | Omarchy's tmux keys and theme (prefix `Ctrl + Space`); sessions saved every 5 minutes by tmux-resurrect and continuum and restored when tmux starts, Claude Code as `claude --continue`; `tess tmux` attaches to the last used session, after a reboot once the restore is done | `SUPER + ALT + RETURN` |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -139,6 +140,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Git and SSH | [git](https://git-scm.com), [OpenSSH](https://www.openssh.com), `tess git`, `tess ssh-key` | `git` | the identity and the keys are each machine's, never in a repository |
 | Recent files | gsettings' `org.gnome.desktop.privacy` and a LibreOffice registry file | `recent_files` | `true` gives the lists back their defaults and removes the LibreOffice file |
 | Optional modules | `tess module` | `modules` | the machine's choice in `~/.config/tesserarch/modules.yml`; a module's bindings in `~/.config/hypr/modules/` |
+| Tmux | [tmux](https://github.com/tmux/tmux), with [tpm](https://github.com/tmux-plugins/tpm), [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect) and [tmux-continuum](https://github.com/tmux-plugins/tmux-continuum) at pinned versions | `tmux`, a module | the saved sessions in `~/.local/share/tmux/resurrect` stay when the module is removed |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -219,7 +221,12 @@ tess module disable NAME        # remove it the same way
 
 The machine's choice lives in `~/.config/tesserarch/modules.yml`, outside the clone, and
 `bootstrap.sh` passes it to every run: each run keeps exactly those modules installed and removes
-the others. Without the file, a layer's `modules` decides. None is on offer yet.
+the others. Without the file, a layer's `modules` decides. A run removes only a module it installed
+on that machine, so a program or a configuration put there by other means stays.
+
+| Module | What it adds |
+| --- | --- |
+| `tmux` | tmux with Omarchy's keys and theme, sessions that survive a reboot, `tess tmux` and its binding |
 
 ## Future features
 
@@ -339,7 +346,8 @@ weather panel names it.
 | linux-firmware, the CPU microcode, nvidia-utils | their vendors' redistribution licences |
 | libnotify, qrencode | LGPL-2.1-or-later |
 | PipeWire | MIT, LGPL-2.1-or-later |
-| WirePlumber, brightnessctl, grim, slurp, wf-recorder | MIT |
+| WirePlumber, brightnessctl, grim, slurp, wf-recorder, tpm, tmux-resurrect, tmux-continuum | MIT |
+| tmux | ISC (BSD-style) |
 | satty | MPL-2.0 |
 | playerctl | LGPL-3.0-only |
 | NetworkManager | GPL-2.0-or-later, LGPL-2.1-or-later |

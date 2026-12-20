@@ -5,13 +5,12 @@ packages, files, services and bindings. Everything else is in every machine.
 
 - **Its own role, run in every run.** The role is in `playbooks/site.yml` like any other, and its
   `tasks/main.yml` only chooses: `install.yml` when its name is in `modules`, `remove.yml` when it
-  is not.
-
-  ```yaml
-  - name: Install or remove the tmux module
-    ansible.builtin.include_tasks: "{{ 'install' if 'tmux' in modules | default([]) else 'remove' }}.yml"
-    tags: [tmux]
-  ```
+  is not and the module was installed here (`roles/tmux/tasks/main.yml` shows how).
+- **A mark says it was installed here.** `install.yml` begins by writing
+  `~/.local/state/tesserarch/modules/<name>`, so a failed install is still removed, and `remove.yml`
+  ends by deleting it. Without the mark
+  nothing is removed, so a machine that never had the module keeps the same program or files
+  installed by other means.
 
 - **Removing undoes installing.** `remove.yml` takes away what `install.yml` put: its packages
   (`--recursive`, so their own dependencies go too), its files, units and bindings. What the user

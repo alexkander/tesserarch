@@ -1,0 +1,23 @@
+---
+- name: Remove tess tmux, the binding and the tmux configuration
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ tmux_tess_dir }}/tmux"
+    - "{{ tmux_bindings }}"
+    - "{{ tmux_config_dir }}/tmux.conf"
+    - "{{ tmux_config_dir }}/tess-resurrect-save"
+    - "{{ tmux_config_dir }}/plugins"
+
+- name: Remove tmux
+  community.general.pacman:
+    name: "{{ tmux_pacman }}"
+    state: absent
+    extra_args: --recursive
+  become: true
+
+- name: Unmark the tmux module
+  ansible.builtin.file:
+    path: "{{ tmux_marker }}"
+    state: absent
