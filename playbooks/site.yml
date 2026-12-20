@@ -67,6 +67,8 @@
       tags: [recent_files]
     - role: alexkander.tesserarch.backup
       tags: [backup]
+    - role: alexkander.tesserarch.secrets
+      tags: [secrets]
     - role: alexkander.tesserarch.tmux
       tags: [tmux]
     - role: alexkander.tesserarch.mise

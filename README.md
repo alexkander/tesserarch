@@ -75,6 +75,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Developer tools (modules `python`, `ansible`, `kubernetes`, `opentofu`, `opencode`, `rclone`) | uv and Poetry; ansible-lint; kubectl, Helm, Flux, the Kubernetes Python client and Freelens; OpenTofu; opencode; rclone for cloud storage | — |
 | Local services (module `docker`) | Docker, Compose and Buildx, with images and volumes in their own Btrfs subvolume, `@docker`, out of the snapshots; Postgres, MariaDB, Mongo, Redis, RabbitMQ, pgAdmin, phpMyAdmin and Redis Insight ready to add with `tess services add`, or your own compose file; `tess volumes` backs their volumes up and restores them ([docs/local-services.md](docs/local-services.md)); a panel lists them, and the app launcher has the added web tools | `SUPER + CTRL + ALT + S`; arrows or `j`/`k` move, `Enter` adds, starts or stops the selected one, `o` opens its page |
 | Backup | `tess backup`: what exists only on this machine (browser profiles, SSH, gnupg, the keyring, this desktop's settings, `Desktop`, `Documents`, `Pictures`, the local services' volumes and a bundle of the layer's clone) to a USB drive, encrypted with age, and back on a clean install (see below) | — |
+| Local secrets | `tess secrets`: a folder's secrets that no repository versions (`.env` files and others listed) carried to another machine in one file encrypted with age (see below) | — |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -149,6 +150,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Developer tools | [uv](https://github.com/astral-sh/uv), [Poetry](https://python-poetry.org), [ansible-lint](https://github.com/ansible/ansible-lint), [kubectl](https://kubernetes.io), [Helm](https://helm.sh), [Flux](https://fluxcd.io), [the Kubernetes Python client](https://github.com/kubernetes-client/python), [Freelens](https://github.com/freelensapp/freelens), [OpenTofu](https://opentofu.org), [opencode](https://opencode.ai), [rclone](https://rclone.org) | `python`, `ansible`, `kubernetes`, `opentofu`, `opencode`, `rclone`, modules | each installs its packages and removes them when turned off |
 | Local services | [Docker](https://www.docker.com), [Compose](https://github.com/docker/compose) and [Buildx](https://github.com/docker/buildx), `tess services`, `tess volumes`; the panel, [Quickshell](https://quickshell.org) | `docker`, a module; `bar` | the BuildKit cache capped; containers resolve through the host; `docker` without sudo; removing the module keeps the subvolume, the added services and their volumes |
 | Backup | `tess backup`, with [age](https://age-encryption.org) and [udisks](https://github.com/storaged-project/udisks) to mount the drive | `backup` | a layer adds its apps' paths in `backup_include_extra` |
+| Local secrets | `tess secrets`, with [age](https://age-encryption.org) | `secrets` | the list of files, `tess-secrets.yml`, holds no secret and can be committed |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -215,6 +217,51 @@ tess ssh-key show github
 `gitlab`), and the `~/.ssh/config` lines that would use it. It adds only the key: `~/.ssh/config`
 and `known_hosts` stay yours, so the first connection to a host asks to trust it. The key has no
 passphrase unless `--passphrase` is given.
+
+## Local secrets
+
+`tess secrets` carries a folder's secrets that no repository versions (`.env` files,
+`.claude/settings.local.json`, anything else listed) to another machine in one file encrypted with a
+passphrase. It works on the folder it runs in.
+
+```bash
+tess secrets init [--name NAME] [--rewrite] [PATH...]   # write tess-secrets.yml, or add what it lacks
+tess secrets generate [--purge]           # encrypt the listed files into NAME.secrets.age
+tess secrets list [FILE]                  # the files inside an archive
+tess secrets show PATH                    # print one of them to stdout; the passphrase prompt is not in it
+tess secrets restore '*' ['dir/*'...]     # on the other machine: write the missing ones back
+tess secrets restore --one PATH [--overwrite]   # one file, overwriting it after asking
+```
+
+- `tess-secrets.yml` holds the archive's name, changes to the folders never entered and the files,
+  by path relative to the folder; a directory stands for every file under it. It holds no secret
+  and can be committed.
+- The folders never entered are `.git`, `node_modules`, the Python environments and the build,
+  cache, coverage and test report folders. Under `ignore:` a name adds one, `"!name"` takes a
+  default out and `"!*"` drops them all, quoted because YAML reads a bare `!` as a tag. Git
+  worktrees are never entered either: each is a checkout of its own.
+- `init` only adds the secrets it finds and the file lacks (`.env`, `*.env`, `.env.local`,
+  `.env.*.local`, `.claude/settings.local.json`), never taking a line out; `--rewrite` starts the
+  file over. With no `tess-secrets.yml` but one archive in the folder, it starts from the archive's
+  copy.
+- `generate` writes a `tar.gz` of the listed files and `tess-secrets.yml`, encrypted with
+  [age](https://age-encryption.org), mode `0600`. When the archive exists, it decrypts it first and
+  updates it: listed files it lacks are added, changed ones replaced, and the ones no longer listed
+  or no longer here are kept, unless `--purge`. A run that changes nothing leaves the archive alone.
+  It asks for the old passphrase, then the new one twice, so a run can also change it.
+- `restore` writes the archive's files matching its patterns (quoted, so the shell does not expand
+  them: `'*'` for all, `'certs/*'` for a folder) that are missing here. It never overwrites a file:
+  one that exists is left as it is, and one whose folder does not exist is skipped. `--one PATH`
+  restores a single file by its full path, and asks before overwriting it, unless `--overwrite`.
+  Symlinks are never followed; `--from FILE` names another archive.
+- When `init` or `generate` changes its file, the previous one is kept as `tess-secrets.yml.bak` or
+  `NAME.secrets.age.bak`, replacing the backup before it. Both, and the archive, go in `.gitignore`:
+  carry the archive by hand. Without tess it opens with `age -d NAME.secrets.age | tar -xz`.
+- tess asks for the passphrases itself and hands them to age through a pseudo-terminal, since age
+  reads them only from one. age refuses an empty passphrase, so an empty one stands for the fixed
+  `tess-secrets-empty-passphrase`: the file is still an age file, and protects nothing.
+- Every command colours each file: added green, changed yellow, unchanged dim, removed red,
+  skipped magenta. Every command that opens an archive needs a terminal, for the passphrase.
 
 ## Backup to a USB drive
 
@@ -389,6 +436,7 @@ weather panel names it.
 | cryptsetup, Plymouth, pacman, pacman-contrib | GPL-2.0-or-later |
 | git | GPL-2.0-only |
 | age | BSD-3-Clause |
+| PyYAML | MIT |
 | udisks | GPL-2.0-or-later, LGPL-2.0-or-later |
 | GNOME Keyring | GPL-2.0-or-later, LGPL-2.1-or-later |
 | libsecret | LGPL-2.1-or-later |
