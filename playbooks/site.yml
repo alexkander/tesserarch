@@ -81,6 +81,8 @@
       tags: [opencode]
     - role: alexkander.tesserarch.docker
       tags: [docker]
+    - role: alexkander.tesserarch.rclone
+      tags: [rclone]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

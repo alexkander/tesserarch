@@ -1,0 +1,11 @@
+---
+- name: Install or remove the rclone module
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.modules
+    tasks_from: packages
+    apply:
+      tags: [rclone]
+  vars:
+    modules_package_name: rclone
+    modules_package_pacman: "{{ rclone_pacman }}"
+  tags: [rclone]

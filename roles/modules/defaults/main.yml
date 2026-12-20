@@ -7,6 +7,7 @@ modules_available:
   opencode: "opencode, the AI coding agent for the terminal"
   opentofu: "OpenTofu, to describe infrastructure as code"
   python: "uv and Poetry, to manage Python projects and their environments"
+  rclone: "rclone, to copy and sync files with cloud storage and remote machines"
   tmux: "tmux with Omarchy's keys, sessions that survive a reboot, and tess tmux"
 modules_available_extra: {}
 modules_settings_dir: "{{ ansible_facts.env.XDG_CONFIG_HOME | default(ansible_facts.env.HOME ~ '/.config', true) }}/tesserarch"
