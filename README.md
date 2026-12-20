@@ -69,6 +69,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Copy and paste | the same keys in apps and terminals: Hyprland sends `Ctrl + C`/`V` to an app and `Ctrl + Shift + C`/`V` to a terminal | `SUPER + C` copy, `SUPER + V` paste, `SUPER + X` cut, `SUPER + A` select all |
 | System keyring | GNOME Keyring as the place apps keep their secrets (browsers' keys, VS Code's sign-ins), unlocked by the login password | — |
 | Git and SSH | git set for a linear history (`pull.rebase`, `merge.ff=only`, `main` first); `tess git identity` sets your name and email with the machine in parentheses, `tess ssh-key new <name>` one key per destination (see below) | — |
+| File manager | Nautilus, opening folders, with hidden files shown, in its file chooser too, and the thumbnails of every image up to 256 MB, remote ones included | `SUPER + SHIFT + F` |
 | Recent files | kept by GTK apps and LibreOffice as usual; with `recent_files_remember: false` their lists are turned off and the recorded history removed | — |
 | Tmux (module `tmux`) | Omarchy's tmux keys and theme (prefix `Ctrl + Space`); sessions saved every 5 minutes by tmux-resurrect and continuum and restored when tmux starts, Claude Code as `claude --continue`; `tess tmux` attaches to the last used session, after a reboot once the restore is done | `SUPER + ALT + RETURN` |
 | Runtimes (module `mise`) | [mise](https://mise.jdx.dev) for per-user runtimes and tools, such as Node or pnpm, its shims on the desktop's and a login shell's `PATH`, and the tools a layer lists in `mise_tools` installed at their latest version; the updates panel lists and updates them | — |
@@ -147,7 +148,8 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Restore points | [snapper](http://snapper.io), [snap-pac](https://github.com/wesbarnett/snap-pac) and [limine-snapper-sync](https://gitlab.com/Zesko/limine-snapper-sync) | `snapshots` | before and after every pacman transaction and every run, bootable from Limine |
 | Hardware | the packages the detected devices need | `hardware` | see below |
 | System keyring | [GNOME Keyring](https://gitlab.gnome.org/GNOME/gnome-keyring) and [libsecret](https://gitlab.gnome.org/GNOME/libsecret) | `keyring` | opened by PAM at the login screen and on a text console; VS Code, where installed, is pointed at it |
-| Git and SSH | [git](https://git-scm.com), [OpenSSH](https://www.openssh.com), `tess git`, `tess ssh-key` | `git` | the identity and the keys are each machine's, never in a repository |
+| Git and SSH | [git](https://git-scm.com), [OpenSSH](https://www.openssh.com), `tess git`, `tess ssh-key` | `git` | the identity and the keys are each machine's, never in a repository; a layer may suggest the identity |
+| File manager | [Nautilus](https://apps.gnome.org/Nautilus/) | `file_manager` | its settings through `gsettings`, left alone without a D-Bus session |
 | Recent files | gsettings' `org.gnome.desktop.privacy` and a LibreOffice registry file | `recent_files` | `true` gives the lists back their defaults and removes the LibreOffice file |
 | Optional modules | `tess module` | `modules` | the machine's choice in `~/.config/tesserarch/modules.yml`; a module's bindings in `~/.config/hypr/modules/` |
 | Tmux | [tmux](https://github.com/tmux/tmux), with [tpm](https://github.com/tmux-plugins/tpm), [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect) and [tmux-continuum](https://github.com/tmux-plugins/tmux-continuum) at pinned versions | `tmux`, a module | the saved sessions in `~/.local/share/tmux/resurrect` stay when the module is removed |
@@ -198,6 +200,7 @@ tess git identity          # Name [from the user account], Email, Machine [<os>-
 tess git show
 ```
 
+A layer's `git_identity` gives a new machine its first identity the same way, without asking.
 `user.name` becomes `Name (machine)`, so the history shows where each commit was made. The machine
 is `ID` from `/etc/os-release` and the last word of the first useful DMI field (`product_version`,
 then `product_family`, then `product_name`), or the hostname: `arch-13` on a laptop whose
@@ -498,6 +501,7 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `weather_location` | the place a new machine's weather starts at, as `{name: Lisbon, latitude: 38.72, longitude: -9.14}`; a machine that already has its own keeps it |
 | `bar_settings_extra` | the bar's settings merged over the base's `bar_settings`, as `{sysmon_gauges: false}` to hide the system monitor's gauges |
 | `git_settings_extra` | git settings merged over the base's `git_settings`, as `{core.editor: vim}` |
+| `git_identity` | the identity a new machine starts with, as `{name: Ada Lovelace, email: ada@example.org}`; the machine goes in parentheses as with `tess git identity`, and a machine that already has one keeps it |
 | `recent_files_remember` | `false` turns off the recent-files lists of GTK apps and LibreOffice and removes the recorded history |
 | `backup_include_extra`, `backup_decided_extra` | paths `tess backup` copies, as `[{path: .config/Code/User, exclude: [History]}]`, and paths it leaves out on purpose |
 | `aws_sso_sessions`, `aws_sso_profiles` | SSO sessions and profiles the `aws` module adds to `~/.aws/config`, as `{corp: {sso_start_url: https://example.awsapps.com/start, sso_region: eu-west-1}}` and `{dev: {sso_session: corp, sso_account_id: 111111111111, sso_role_name: Developer}}` |
@@ -557,6 +561,7 @@ weather panel names it.
 | cage, xdg-desktop-portal-hyprland, libva-nvidia-driver, Catppuccin | MIT |
 | Hyprland, hyprlock, hypridle, hyprsunset, hyprpicker, sof-firmware | BSD-3-Clause |
 | Alacritty | Apache-2.0 or MIT |
+| Nautilus | GPL-3.0-or-later |
 | Noto, Liberation fonts | SIL Open Font License 1.1 |
 | Font Awesome Free | icons CC BY 4.0, fonts SIL Open Font License 1.1 |
 | GLib's gsettings, dconf, gsettings-desktop-schemas | LGPL-2.1-or-later |

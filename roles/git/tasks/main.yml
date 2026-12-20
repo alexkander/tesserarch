@@ -38,11 +38,20 @@
   community.general.git_config_info:
     name: user.email
     scope: global
-  register: git_identity
+  register: git_identity_current
+  tags: [git]
+
+- name: Start this machine's git identity with the one a layer suggests, unless it has its own
+  ansible.builtin.command:
+    argv: >-
+      {{ [git_tess_dir ~ '/git', 'identity', '--yes', '--email', git_identity.email]
+         + (['--name', git_identity.name] if git_identity.name | default('') | length > 0 else []) }}
+  when: not git_identity_current.config_value and git_identity.email | default('') | length > 0
+  changed_when: true
   tags: [git]
 
 - name: Say the git identity is missing
   ansible.builtin.debug:
     msg: "git has no identity on this machine yet: run tess git identity"
-  when: not git_identity.config_value
+  when: not git_identity_current.config_value and git_identity.email | default('') | length == 0
   tags: [git]

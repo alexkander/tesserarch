@@ -7,3 +7,4 @@ git_settings:
   merge.ff: only
   core.editor: nano
 git_settings_extra: {}
+git_identity: {}
