@@ -1,0 +1,33 @@
+---
+- name: Read the registered NFS shares
+  ansible.builtin.slurp:
+    src: /etc/nfs-mounts/shares.json
+  register: nfs_registry
+  failed_when: false
+
+- name: Refuse to remove the NFS client while shares are registered
+  ansible.builtin.fail:
+    msg: "/etc/nfs-mounts/shares.json still lists shares: remove them with tess nfs remove, then disable the module."
+  when: nfs_registry.content is defined and nfs_registry.content | b64decode | from_json | length > 0
+
+- name: Remove tess nfs, the share manager and its dispatcher hook
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ nfs_tess_dir }}/nfs"
+    - /etc/NetworkManager/dispatcher.d/50-nfs-mounts-release
+    - /usr/local/bin/nfs-shares
+    - /etc/nfs-mounts
+  become: true
+
+- name: Remove the NFS client
+  community.general.pacman:
+    name: "{{ nfs_pacman }}"
+    state: absent
+  become: true
+
+- name: Unmark the nfs module
+  ansible.builtin.file:
+    path: "{{ nfs_marker }}"
+    state: absent

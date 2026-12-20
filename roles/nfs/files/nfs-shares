@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REGISTRY = Path("/etc/nfs-mounts/shares.json")
+FSTAB = Path("/etc/fstab")
+MOUNTINFO = Path("/proc/self/mountinfo")
+UNIT_DIR = Path("/etc/systemd/system")
+MOUNT_ROOT = Path("/mnt")
+# Never soft: it has silently dropped writes on other clients of the same NAS.
+OPTIONS = ("nfsvers=4.2,proto=tcp,hard,timeo=600,retrans=5,rw,_netdev,nofail,noauto,"
+           "x-systemd.automount,x-systemd.idle-timeout=10min,x-systemd.mount-timeout=15s")
+# Without it, five quick failures (server off, no network) fail the automount for good.
+DROP_IN = "[Unit]\nStartLimitIntervalSec=0\n"
+SUMMARY = "Automount NFS shares from a list kept on this machine."
+DETAILS = """\
+    tess nfs list                          the shares, and whether each is mounted
+    tess nfs add <server>:<export> <path>  mount the export at path on first access,
+                                           and pin it in the file manager's sidebar
+    tess nfs remove <path>                 stop mounting it, forget it and unpin it
+
+Nothing mounts at boot: the first access to the path mounts the share, an idle
+share unmounts after ten minutes, and with the server unreachable an access
+fails after fifteen seconds instead of hanging. Mount points go under /mnt,
+one directory per server: /mnt/nas/photos.
+
+The list is /etc/nfs-mounts/shares.json; add and remove also write /etc/fstab,
+so they run as root (tess nfs adds sudo).
+"""
+SOURCE = re.compile(r"^[A-Za-z0-9.\-\[\]]+:/\S*$")
+
+
+class Failure(Exception):
+    pass
+
+
+def load():
+    try:
+        return json.loads(REGISTRY.read_text())
+    except FileNotFoundError:
+        return []
+
+
+def save(shares):
+    REGISTRY.parent.mkdir(mode=0o755, exist_ok=True)
+    temporary = REGISTRY.with_suffix(".new")
+    temporary.write_text(json.dumps(shares, indent=2) + "\n")
+    temporary.chmod(0o644)
+    temporary.replace(REGISTRY)
+
+
+def unit(path):
+    return subprocess.run(["systemd-escape", "--path", path], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def systemctl(*args, check=True):
+    done = subprocess.run(["systemctl", *args], capture_output=True, text=True)
+    if check and done.returncode != 0:
+        raise Failure(done.stderr.strip() or f"systemctl {' '.join(args)} failed")
+
+
+def fstab_sources():
+    """{mount point: source} of /etc/fstab's entries."""
+    sources = {}
+    for line in FSTAB.read_text().splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and not fields[0].startswith("#"):
+            sources[fields[1]] = fields[0]
+    return sources
+
+
+def mount_types(path):
+    # From the mount table, never by touching the path: a dead hard mount would block.
+    found = []
+    for line in MOUNTINFO.read_text().splitlines():
+        fields = line.split()
+        if "-" in fields and fields[4] == path:
+            found.append(fields[fields.index("-") + 1])
+    return found
+
+
+def require_root():
+    if os.geteuid() != 0:
+        raise Failure("this writes /etc/fstab; run it through tess nfs, which uses sudo")
+
+
+def check_path(path):
+    if not path.startswith("/") or os.path.normpath(path) != path or re.search(r"\s", path):
+        raise Failure(f"{path!r} must be an absolute, normalized path without spaces")
+    if MOUNT_ROOT not in Path(path).parents:
+        raise Failure(f"{path} is not under {MOUNT_ROOT}; use {MOUNT_ROOT}/<server>/<share>")
+
+
+def add(source, path):
+    require_root()
+    if not SOURCE.match(source):
+        raise Failure(f"{source!r} is not <server>:<export>, such as 192.168.1.10:/tank/photos")
+    check_path(path)
+    shares = load()
+    if any(share["path"] == path for share in shares):
+        raise Failure(f"{path} is already a share; remove it first")
+    if path in fstab_sources():
+        raise Failure(f"/etc/fstab already mounts something at {path}")
+    server, export = source.split(":", 1)
+
+    missing = []
+    for directory in [Path(path), *Path(path).parents]:
+        if directory.exists():
+            break
+        missing.append(directory)
+    for directory in reversed(missing):
+        directory.mkdir(mode=0o755)
+        os.chown(directory, 0, 0)
+
+    text = FSTAB.read_text()
+    FSTAB.write_text(text + ("" if text.endswith("\n") else "\n") + f"{source} {path} nfs {OPTIONS} 0 0\n")
+    name = unit(path)
+    drop_in = UNIT_DIR / f"{name}.mount.d"
+    drop_in.mkdir(mode=0o755, exist_ok=True)
+    (drop_in / "nfs-mounts.conf").write_text(DROP_IN)
+    save(shares + [{"server": server, "export": export, "path": path}])
+    systemctl("daemon-reload")
+    systemctl("start", f"{name}.automount")
+    print(f"{source} mounts at {path} on first access")
+
+
+def remove(path):
+    require_root()
+    shares = load()
+    if not any(share["path"] == path for share in shares):
+        raise Failure(f"{path} is not a share; see tess nfs list")
+    name = unit(path)
+    systemctl("stop", f"{name}.automount", f"{name}.mount", check=False)
+    lines = FSTAB.read_text().splitlines(keepends=True)
+    FSTAB.write_text("".join(line for line in lines
+                             if line.lstrip().startswith("#") or line.split()[1:2] != [path]))
+    drop_in = UNIT_DIR / f"{name}.mount.d"
+    (drop_in / "nfs-mounts.conf").unlink(missing_ok=True)
+    if drop_in.exists():
+        drop_in.rmdir()
+    save([share for share in shares if share["path"] != path])
+    systemctl("daemon-reload")
+    for directory in [Path(path), *Path(path).parents]:
+        if directory == MOUNT_ROOT or mount_types(str(directory)):
+            break
+        try:
+            directory.rmdir()
+        except OSError:
+            break
+    print(f"{path} is no longer mounted from the network")
+
+
+def show():
+    shares = load()
+    if not shares:
+        print("No shares. Add one with: tess nfs add <server>:<export> /mnt/<server>/<share>")
+        return
+    width = max(len(share["path"]) for share in shares)
+    sources = fstab_sources()
+    for share in shares:
+        types = mount_types(share["path"])
+        state = "mounted" if {"nfs", "nfs4"} & set(types) else "on access" if "autofs" in types else "not set up"
+        source = sources.get(share["path"], f"{share['server']}:{share.get('export', '?')}")
+        print(f"{share['path']:<{width}}  {source}  {state}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess nfs", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", required=True, metavar="VERB")
+    verbs.add_parser("list", help="the shares, and whether each is mounted")
+    add_parser = verbs.add_parser("add", help="mount <server>:<export> at a path on first access")
+    add_parser.add_argument("source", metavar="server:export")
+    add_parser.add_argument("path")
+    remove_parser = verbs.add_parser("remove", help="stop mounting a share and forget it")
+    remove_parser.add_argument("path")
+    args = parser.parse_args(argv)
+    try:
+        if args.verb == "add":
+            add(args.source, args.path)
+        elif args.verb == "remove":
+            remove(args.path)
+        else:
+            show()
+    except (Failure, subprocess.CalledProcessError) as failure:
+        print(f"tess nfs: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

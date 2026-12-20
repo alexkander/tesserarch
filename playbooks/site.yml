@@ -93,6 +93,8 @@
       tags: [tailnet]
     - role: alexkander.tesserarch.vpn
       tags: [vpn]
+    - role: alexkander.tesserarch.nfs
+      tags: [nfs]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

@@ -1,0 +1,22 @@
+---
+- name: Look for the nfs module on this machine
+  ansible.builtin.stat:
+    path: "{{ nfs_marker }}"
+  register: nfs_installed
+  tags: [nfs]
+
+- name: Install the nfs module
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags: [nfs]
+  when: "'nfs' in modules | default([])"
+  tags: [nfs]
+
+- name: Remove the nfs module
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [nfs]
+  when: "'nfs' not in modules | default([]) and nfs_installed.stat.exists"
+  tags: [nfs]

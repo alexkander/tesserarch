@@ -1,0 +1,72 @@
+---
+- name: Create the directory of the modules installed here
+  ansible.builtin.file:
+    path: "{{ nfs_marker | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Mark the nfs module as installed here
+  ansible.builtin.copy:
+    dest: "{{ nfs_marker }}"
+    content: ""
+    force: false
+    mode: "0644"
+
+- name: Install the NFS client, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [nfs]
+  vars:
+    packages_pacman_wanted: "{{ nfs_pacman }}"
+
+- name: Create the directory of the share list
+  ansible.builtin.file:
+    path: /etc/nfs-mounts
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Start an empty share list, keeping the one already there
+  ansible.builtin.copy:
+    dest: /etc/nfs-mounts/shares.json
+    content: "[]\n"
+    force: false
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Install the share manager
+  ansible.builtin.copy:
+    src: nfs-shares
+    dest: /usr/local/bin/nfs-shares
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+# NetworkManager runs only root-owned dispatcher scripts that no one else can write.
+- name: Release the shares of a server that went away on every network change
+  ansible.builtin.copy:
+    src: nfs-mounts-release
+    dest: /etc/NetworkManager/dispatcher.d/50-nfs-mounts-release
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Create the tess command directory
+  ansible.builtin.file:
+    path: "{{ nfs_tess_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Install tess nfs
+  ansible.builtin.copy:
+    src: nfs
+    dest: "{{ nfs_tess_dir }}/nfs"
+    mode: "0755"

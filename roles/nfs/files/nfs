@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+helper=/usr/local/bin/nfs-shares
+bookmarks="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/bookmarks"
+
+unpin() {
+  [[ -f $bookmarks ]] || return 0
+  awk -v uri="file://$1" '$1 != uri' "$bookmarks" >"$bookmarks.new"
+  mv "$bookmarks.new" "$bookmarks"
+}
+
+pin() {
+  unpin "$1"
+  mkdir -p "$(dirname "$bookmarks")"
+  printf 'file://%s %s\n' "$1" "$(basename "$1")" >>"$bookmarks"
+}
+
+case ${1:-} in
+  add)
+    sudo "$helper" "$@"
+    [[ $# -eq 3 ]] && pin "$3"
+    ;;
+  remove)
+    sudo "$helper" "$@"
+    [[ $# -eq 2 ]] && unpin "$2"
+    ;;
+  *) exec "$helper" "$@" ;;
+esac

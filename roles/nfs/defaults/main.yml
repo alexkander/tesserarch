@@ -1,0 +1,4 @@
+---
+nfs_pacman: [nfs-utils]
+nfs_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+nfs_marker: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules/nfs"

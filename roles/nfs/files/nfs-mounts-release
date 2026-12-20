@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Release the NFS shares whose server went away, so nothing hangs on them.
+
+NetworkManager runs this from dispatcher.d on every network change, as
+`nfs-mounts-release <interface> <action>`. For each server with shares
+mounted, it checks that the server still answers on 2049/tcp; if not, it
+force-detaches those mounts, nested ones first. The automounts stay, so the
+next access mounts again, or fails after the mount timeout.
+
+Mounts are read from /proc/self/mountinfo, never by touching a mount point,
+which would block on a dead hard mount.
+
+Stdlib only: python is on any machine Ansible can manage.
+"""
+
+import json
+import socket
+import subprocess
+import sys
+import syslog
+from pathlib import Path
+
+SHARES_FILE = Path("/etc/nfs-mounts/shares.json")
+MOUNTINFO = Path("/proc/self/mountinfo")
+NFS_PORT = 2049
+CONNECT_TIMEOUT = 3
+NFS_TYPES = {"nfs", "nfs4"}
+# Changes that can take the server out of reach.
+ACTIONS = {"up", "down", "dhcp4-change", "connectivity-change", "vpn-down"}
+
+
+def log(message):
+    syslog.syslog(syslog.LOG_NOTICE, message)
+
+
+def unescape(field):
+    """Undo mountinfo's octal escapes (\\040 for a space, and so on)."""
+    return field.encode().decode("unicode_escape").encode("latin-1").decode()
+
+
+def nfs_mounts(mountinfo):
+    """The mount points of NFS mounts in a mountinfo text."""
+    targets = []
+    for line in mountinfo.splitlines():
+        fields = line.split()
+        if "-" not in fields:
+            continue
+        separator = fields.index("-")
+        if fields[separator + 1] in NFS_TYPES:
+            targets.append(unescape(fields[4]))
+    return targets
+
+
+def under(target, path):
+    return target == path or target.startswith(path.rstrip("/") + "/")
+
+
+def mounted_by_server(shares, targets):
+    """{server: [mount points]} for the shares' NFS mounts, nested ones included."""
+    found = {}
+    for target in dict.fromkeys(targets):
+        for share in shares:
+            if under(target, share["path"]):
+                found.setdefault(share["server"], []).append(target)
+                break
+    return found
+
+
+def reachable(server):
+    try:
+        with socket.create_connection((server, NFS_PORT), timeout=CONNECT_TIMEOUT):
+            return True
+    except OSError:
+        return False
+
+
+def umount(target):
+    # --force aborts the requests in flight, so a process blocked on the
+    # share gets an error; --lazy detaches the path even while it is busy.
+    # --no-canonicalize skips the stat and readlink of the path, and
+    # --internal-only the umount.nfs helper: either can wait on the dead
+    # server. mountinfo's paths are already canonical.
+    result = subprocess.run(
+        ["umount", "--no-canonicalize", "--internal-only", "--force", "--lazy", target],
+        capture_output=True, text=True, check=False,
+    )
+    return result.returncode == 0, result.stderr.strip()
+
+
+def release(shares, mountinfo, is_reachable=reachable, do_umount=umount):
+    for server, targets in mounted_by_server(shares, nfs_mounts(mountinfo)).items():
+        if is_reachable(server):
+            continue
+        log(f"{server} does not answer on {NFS_PORT}/tcp; releasing its shares")
+        # Deepest first: a parent cannot go while a nested mount holds it.
+        for target in sorted(targets, key=lambda t: t.count("/"), reverse=True):
+            ok, error = do_umount(target)
+            log(f"released {target}" if ok else f"could not release {target}: {error}")
+
+
+def main(argv):
+    syslog.openlog("nfs-mounts")
+    action = argv[2] if len(argv) > 2 else ""
+    if action not in ACTIONS:
+        return 0
+    try:
+        shares = json.loads(SHARES_FILE.read_text())
+        mountinfo = MOUNTINFO.read_text()
+    except (OSError, ValueError) as error:
+        log(f"cannot read the shares or the mount table: {error}")
+        return 0
+    release(shares, mountinfo)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

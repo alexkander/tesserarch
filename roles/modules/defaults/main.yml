@@ -5,6 +5,7 @@ modules_available:
   docker: "Docker, Compose and Buildx, data in its own Btrfs subvolume, docker without sudo; tess services and volumes"
   kubernetes: "kubectl, Helm, Flux, the Kubernetes Python client and Freelens"
   mise: "mise for per-user runtimes and tools, its shims on the PATH, and the tools in mise_tools"
+  nfs: "the NFS client and tess nfs, to automount NAS shares kept in a list on this machine"
   opencode: "opencode, the AI coding agent for the terminal"
   opentofu: "OpenTofu, to describe infrastructure as code"
   python: "uv and Poetry, to manage Python projects and their environments"

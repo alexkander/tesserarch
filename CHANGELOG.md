@@ -45,6 +45,7 @@ layer pins a version, and a major version tells it the release needs something f
 - The `tailnet` module: Tailscale with its subnet routes off on the home network, `tess tailnet`
   and the bar's shield and panel.
 - The `vpn` module: OpenVPN profiles by name, AWS Client VPN's SAML ones too, and `tess vpn`.
+- The `nfs` module: NAS shares mounted on first access, with `tess nfs`.
 - The `compose_key` module: `Shift + Caps Lock` as Compose, with Omarchy's emoji sequences.
 - The `mise` module: mise, its shims on the `PATH`, and the tools a layer lists.
 - Developer tool modules: `python`, `ansible`, `kubernetes`, `opentofu`, `opencode` and `rclone`.

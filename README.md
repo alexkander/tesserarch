@@ -78,6 +78,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Local secrets | `tess secrets`: a folder's secrets that no repository versions (`.env` files and others listed) carried to another machine in one file encrypted with age (see below) | — |
 | Compose key (module `compose_key`) | `Shift + Caps Lock`, as in Omarchy, then a sequence: `' e` gives `é`, `~ n` gives `ñ`, `m s` gives 😄 (Omarchy's emoji, in `~/.XCompose`). Fcitx5 reads the sequences for Wayland apps; Caps Lock alone stays Caps Lock | `Shift + Caps Lock` |
 | Tailnet and VPN (modules `tailnet` and `vpn`) | the bar's shield, shown once the tailnet is joined or a VPN profile is registered, followed by the connected VPN's name and `tailnet` while each is connected; its panel: the tailnet on or off, and the registered OpenVPN profiles, AWS Client VPN's SAML ones included (see below) | `SUPER + SHIFT + V` opens it on the VPN profiles, `SUPER + SHIFT + T` on the tailnet; arrows or `j`/`k` move, `Enter` switches |
+| NAS shares (module `nfs`) | `tess nfs add`, `list` and `remove`: NFS shares mounted on first access, released after ten idle minutes or when their server goes away, and pinned in the file manager's sidebar (see below) | — |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -156,6 +157,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Compose key | an XKB option of its own, `tess:shift_caps_compose`, added to the machine's `kb_options`, and [Fcitx5](https://fcitx-im.org) as the input method | `compose_key`, a module | an `~/.XCompose` it replaces stays beside it as a dated backup |
 | Tailnet | [Tailscale](https://tailscale.com), `tess tailnet`; `tailscale-routes` on every network change; the panel, [Quickshell](https://quickshell.org) | `tailnet`, a module; `bar` | the subnet routes go off behind the routers in `tailnet_home_gateway_macs` |
 | VPN | `tess vpn`; [NetworkManager](https://networkmanager.dev)'s OpenVPN plugin; for SAML profiles, the OpenVPN of [AWS Client VPN](https://aws.amazon.com/vpn/client-vpn-download/), pinned by version and checksum, as a system unit the user may start; `vpn-home-dns` on every network change; [systemd-resolved](https://systemd.io) | `vpn`, a module; `bar` | names resolve through systemd-resolved; the home domains in `vpn_home_dns_domains` stay on the home network's DNS even under a full-tunnel VPN |
+| NAS shares | [nfs-utils](https://linux-nfs.org), systemd automounts in `/etc/fstab`, `tess nfs`; `nfs-mounts-release` on every network change | `nfs`, a module | the shares are this machine's, in `/etc/nfs-mounts/shares.json`; disabling the module waits until none is left |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -348,6 +350,26 @@ vpn_home_dns_domains:
   - home.example.org
 ```
 
+## NAS shares
+
+The `nfs` module (`tess module enable nfs`) installs the NFS client and `tess nfs`; the shares themselves are the
+machine's, added and removed by hand, and kept in `/etc/nfs-mounts/shares.json`:
+
+```bash
+tess nfs add 192.168.1.10:/tank/photos /mnt/nas/photos
+tess nfs list
+tess nfs remove /mnt/nas/photos
+```
+
+`add` and `remove` ask for `sudo`: they write `/etc/fstab`. `add` also pins the share in the
+file manager's sidebar (`~/.config/gtk-3.0/bookmarks`), and `remove` unpins it. Nothing mounts at boot; the first
+access to the path mounts the share, an idle one unmounts after ten minutes, and with the server
+unreachable an access fails after fifteen seconds. The mounts are `hard`, so a server that goes
+away mid-use would block whatever touches it: on every network change, a NetworkManager dispatcher
+script detaches the shares of a server that stops
+answering. Mount points live under `/mnt`, one directory per server; mount each export once and
+reach deeper directories through it, since two mounts of one export break hardlinks between them.
+
 ## Optional modules
 
 Some parts of the desktop are modules: a machine has them only after asking for them, and drops
@@ -371,6 +393,7 @@ on that machine, so a program or a configuration put there by other means stays.
 | `docker` | Docker, Compose and Buildx in their own Btrfs subvolume, `docker` without sudo, the predefined local services, `tess services` and `tess volumes` |
 | `kubernetes` | kubectl, Helm, Flux, the Kubernetes Python client, and Freelens from the AUR |
 | `mise` | mise, its shims on the `PATH` and the tools in `mise_tools` |
+| `nfs` | the NFS client, `tess nfs` and the release of a vanished server's shares |
 | `opencode` | opencode, the AI coding agent for the terminal |
 | `opentofu` | OpenTofu |
 | `python` | uv and Poetry |
@@ -482,6 +505,7 @@ weather panel names it.
 | git | GPL-2.0-only |
 | age | BSD-3-Clause |
 | PyYAML | MIT |
+| nfs-utils | GPL-2.0-or-later |
 | NetworkManager-openvpn, AWS Client VPN's OpenVPN | GPL-2.0-or-later, GPL-2.0 |
 | Fcitx5 | LGPL-2.1-or-later |
 | udisks | GPL-2.0-or-later, LGPL-2.0-or-later |
