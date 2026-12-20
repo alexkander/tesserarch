@@ -33,7 +33,8 @@ To try the light theme without changing any setting, run it with the other name,
 ```
 
 Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside every repository;
-`bootstrap.sh` passes it to every run.
+`bootstrap.sh` passes it to every run. To keep your own choices in a repository rather than on each
+machine, make a layer ([docs/layers.md](docs/layers.md)).
 
 ## What it sets up today
 
@@ -152,6 +153,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Git and SSH | [git](https://git-scm.com), [OpenSSH](https://www.openssh.com), `tess git`, `tess ssh-key` | `git` | the identity and the keys are each machine's, never in a repository; a layer may suggest the identity |
 | File manager | [Nautilus](https://apps.gnome.org/Nautilus/) | `file_manager` | its settings through `gsettings`, left alone without a D-Bus session |
 | Recent files | gsettings' `org.gnome.desktop.privacy` and a LibreOffice registry file | `recent_files` | `true` gives the lists back their defaults and removes the LibreOffice file |
+| Layers | `tess layer` | `layer` | the template of a new layer in `~/.local/share/tesserarch/layer/`, pinned to the release installed |
 | Optional modules | `tess module` | `modules` | the machine's choice in `~/.config/tesserarch/modules.yml`; a module's bindings in `~/.config/hypr/modules/` |
 | Tmux | [tmux](https://github.com/tmux/tmux), with [tpm](https://github.com/tmux-plugins/tpm), [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect) and [tmux-continuum](https://github.com/tmux-plugins/tmux-continuum) at pinned versions | `tmux`, a module | the saved sessions in `~/.local/share/tmux/resurrect` stay when the module is removed |
 | Runtimes | [mise](https://mise.jdx.dev) | `mise`, a module | the tools stay in `~/.local/share/mise` and `~/.config/mise` when the module is removed; a module's login-shell settings go in `~/.config/tesserarch/profile.d/` |
@@ -490,7 +492,8 @@ snapshot from Limine's menu also undoes it.
 
 ## Your own layer
 
-A layer adds to the base through variables, so the base's own values stay as they are:
+`tess layer new ~/repositories/my-layer` starts one, and [docs/layers.md](docs/layers.md) says what
+it can hold. A layer adds to the base through variables, so the base's own values stay as they are:
 
 | Variable | What it adds |
 | --- | --- |

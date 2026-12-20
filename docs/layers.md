@@ -1,0 +1,124 @@
+# Layers
+
+tesserarch is the base; your own desktop is a layer on it. A layer is a small repository of your
+own, private or public: it pins a release of the base, decides which optional modules your machines
+have, and adds your apps, dotfiles, commands, keyboards and starting values. The base never needs
+editing, and its history never mixes with yours.
+
+## Starting one
+
+On a machine with tesserarch installed:
+
+```bash
+tess layer new ~/repositories/my-layer
+cd ~/repositories/my-layer
+./bootstrap.sh
+```
+
+`tess layer new` writes the layer with no choices yet, pinned to the release of the base this
+machine runs, as a git repository with nothing committed. Push it wherever you keep your
+repositories; a new machine then clones it and runs its `bootstrap.sh` instead of the base's.
+
+## What a layer holds
+
+```
+requirements.yml                  the base, pinned by git tag
+site.yml                          imports alexkander.tesserarch.site; a second play runs the layer's roles
+bootstrap.sh                      installs Ansible and the pinned base, then runs site.yml
+ansible.cfg                       the inventory, and .collections/ as the place the base is installed
+inventory/hosts.yml               one host, workstation, provisioning itself
+inventory/group_vars/all/main.yml your choices: modules, packages, overlays, starting values
+dotfiles/                         optional: an overlay copied over the base's dotfiles
+roles/                            optional: roles for what only you want
+qmk/                              optional: your QMK userspace, with your keymaps
+```
+
+`bootstrap.sh` installs the base again on every run, so moving to a new release is one change to
+`version` in `requirements.yml`, then `./bootstrap.sh`. The playbook's host is named `workstation`,
+so the layer's inventory names it the same. The base finds the layer through the inventory:
+`tess module` runs the layer's `bootstrap.sh`, `tess update` names the layer's commit, and the `qmk`
+module reads `qmk/` beside it.
+
+To try a change to the base before releasing it, run the layer against a local clone:
+
+```bash
+TESSERARCH_DIR=~/repositories/tesserarch ./bootstrap.sh
+```
+
+## Choices
+
+`inventory/group_vars/all/main.yml` sets the variables the base offers, all listed in the README's
+[Your own layer](../README.md#your-own-layer). A variable ending in `_extra` adds to the base's list
+or settings rather than replacing them:
+
+```yaml
+modules: [docker, tmux]
+packages_pacman_extra: [gimp]
+packages_aur_extra: [visual-studio-code-bin]
+packages_default_apps_extra:
+  gimp.desktop: [image/x-xcf]
+dotfiles_overlay_dirs:
+  - "{{ inventory_dir | dirname }}/dotfiles"
+calendar_clock_zones:
+  - {zone: Asia/Tokyo}
+weather_location: {name: Oslo, latitude: 59.91, longitude: 10.75}
+hyprland_bindings_extra:
+  Close window: SUPER + Q
+```
+
+## Adding to the desktop
+
+- **Files.** A directory in `dotfiles_overlay_dirs` mirrors the home directory, and its files are
+  copied over the base's dotfiles. `.config/hypr/layer.lua` there holds Hyprland settings and
+  bindings beyond the variables, and gets `bind` and `mainMod` as arguments:
+
+  ```lua
+  local bind, mainMod = ...
+  bind(mainMod .. " + B", "Browser", hl.dsp.exec_cmd("librewolf"))
+  ```
+
+- **Commands.** An executable in the overlay's `.local/lib/tess/` becomes a `tess` subcommand of the
+  same name: `dotfiles/.local/lib/tess/hello` runs as `tess hello`.
+- **Roles.** What needs more than a file (packages, files under `/etc`, a service) gets a role in
+  the layer's `roles/`, run by a second play in `site.yml` and tagged with its name. It installs its
+  packages through the base's `packages` role:
+
+  ```yaml
+  # site.yml, after the import
+  - name: Add this layer's own roles
+    hosts: workstation
+    gather_facts: true
+    roles:
+      - role: hello
+        tags: [hello]
+  ```
+
+  ```yaml
+  # roles/hello/tasks/main.yml
+  - name: Install cowsay, with pacman
+    ansible.builtin.include_role:
+      name: alexkander.tesserarch.packages
+      tasks_from: pacman
+      apply:
+        tags: [hello]
+    vars:
+      packages_pacman_wanted: [cowsay]
+    tags: [hello]
+  ```
+
+  A role the layer wants optional follows the base's [module rules](rules/modules.md) and is offered
+  by name in `modules_available_extra`, so `tess module` lists, enables and disables it.
+
+## Machine settings
+
+What differs from one machine to another stays on that machine, outside every repository:
+
+- `~/.config/tesserarch/vars.yml`: Ansible variables for this machine alone, such as its home
+  network for the `tailnet` and `vpn` modules; they win over the layer's.
+- `~/.config/tesserarch/modules.yml`: the modules this machine has, written by `tess module enable`
+  and `disable`; without it, the layer's `modules` and `modules_off` decide.
+- `~/.config/hypr/local.lua`: Hyprland settings for this machine alone, loaded last.
+
+`bootstrap.sh` passes both YAML files to every run when they exist. Starting values (clocks, the
+weather's place, the git identity) are written only when the machine has none of its own, and its
+commands change them from then on.

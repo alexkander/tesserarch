@@ -1,0 +1,29 @@
+---
+- name: Create the directories of tess layer and its template
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ layer_tess_dir }}", "{{ layer_template_dir }}"]
+  tags: [layer]
+
+- name: Install tess layer
+  ansible.builtin.copy:
+    src: layer
+    dest: "{{ layer_tess_dir }}/layer"
+    mode: "0755"
+  tags: [layer]
+
+- name: Install the template of a new layer
+  ansible.builtin.copy:
+    src: template/
+    dest: "{{ layer_template_dir }}/"
+    mode: preserve
+  tags: [layer]
+
+- name: Pin the new layers to this release of the base
+  ansible.builtin.template:
+    src: requirements.yml.j2
+    dest: "{{ layer_template_dir }}/requirements.yml"
+    mode: "0644"
+  tags: [layer]

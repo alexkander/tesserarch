@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+TEMPLATE = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "tesserarch/layer"
+SUMMARY = "Start a layer: your own repository of choices on top of tesserarch."
+DETAILS = """\
+    tess layer new DIR [--name NAME]   a new layer in DIR, pinned to this machine's release
+                                       of the base, as a git repository with nothing committed
+
+The layer starts with no choices: add them to inventory/group_vars/all/main.yml, then run
+./bootstrap.sh from it. docs/layers.md in tesserarch says what a layer can hold.
+"""
+README = """\
+# {name}
+
+My desktop: a layer on [tesserarch]({repository}).
+It pins the base in `requirements.yml` and adds my own choices in
+`inventory/group_vars/all/main.yml`; everything else comes from the base.
+
+```bash
+./bootstrap.sh
+```
+"""
+
+
+class Failure(Exception):
+    pass
+
+
+def repository():
+    for line in (TEMPLATE / "requirements.yml").read_text().splitlines():
+        if line.strip().startswith("- name:"):
+            return line.split(":", 1)[1].strip().removesuffix(".git")
+    return "https://github.com/alexkander/tesserarch"
+
+
+def new(args):
+    if not (TEMPLATE / "bootstrap.sh").exists():
+        raise Failure(f"no template in {TEMPLATE}: run the base's bootstrap.sh with --tags layer")
+    target = Path(args.dir).expanduser().resolve()
+    if target.exists() and any(target.iterdir()):
+        raise Failure(f"{target} is not empty")
+    shutil.copytree(TEMPLATE, target, dirs_exist_ok=True)
+    name = args.name or target.name
+    (target / "README.md").write_text(README.format(name=name, repository=repository()))
+    if shutil.which("git"):
+        subprocess.run(["git", "init", "--quiet", "--initial-branch", "main", str(target)], check=True)
+    print(f"New layer in {target}.")
+    print("Add your choices to inventory/group_vars/all/main.yml, then run ./bootstrap.sh from there.")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess layer", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", metavar="VERB", required=True)
+    sub = verbs.add_parser("new", help="start a layer in a new folder")
+    sub.add_argument("dir")
+    sub.add_argument("--name")
+    sub.set_defaults(func=new)
+    args = parser.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Failure as error:
+        sys.exit(f"tess layer: {error}")

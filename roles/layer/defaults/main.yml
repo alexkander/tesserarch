@@ -1,0 +1,6 @@
+---
+layer_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+layer_template_dir: "{{ ansible_facts.env.XDG_DATA_HOME | default(ansible_facts.env.HOME ~ '/.local/share', true) }}/tesserarch/layer"
+layer_manifest: "{{ (lookup('ansible.builtin.file', role_path ~ '/../../MANIFEST.json') | from_json).collection_info }}"
+layer_base_repository: "{{ layer_manifest.repository }}"
+layer_base_version: "v{{ layer_manifest.version }}"

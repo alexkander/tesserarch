@@ -23,6 +23,8 @@
       tags: [dotfiles]
     - role: alexkander.tesserarch.modules
       tags: [modules]
+    - role: alexkander.tesserarch.layer
+      tags: [layer]
     - role: alexkander.tesserarch.hyprland
       tags: [hyprland]
     - role: alexkander.tesserarch.boot_splash

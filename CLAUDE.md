@@ -12,6 +12,7 @@ work reaches it, as the table says, and before calling that work done.
 | [docs/compositors.md](docs/compositors.md) | Adding anything only Hyprland understands, or another compositor: where each Hyprland-only part lives |
 | [docs/rules/roles.md](docs/rules/roles.md) | Adding or changing a role: names, tags, variables, defaults, root |
 | [docs/rules/modules.md](docs/rules/modules.md) | Adding or changing an optional module: what install and remove do, where it is offered |
+| [docs/layers.md](docs/layers.md) | Changing what a layer can do, or `tess layer` and its template in `roles/layer/` |
 | [docs/keyboard.md](docs/keyboard.md) | Changing the `qmk` module, `tess keyboard` or its panel |
 | [docs/local-services.md](docs/local-services.md) | Adding or changing a predefined local service in `roles/docker/files/services/` |
 | [docs/rules/panels.md](docs/rules/panels.md) | Adding or changing anything in Quickshell: the bar, a panel, a menu or a picker |

@@ -52,6 +52,8 @@ layer pins a version, and a major version tells it the release needs something f
 - The `nfs` module: NAS shares mounted on first access, with `tess nfs`.
 - The `sync` module: Syncthing folders and devices with `tess sync`, and their panel.
 - The `aws` module: the AWS CLI and a panel to log in to the SSO profiles.
+- `tess layer new`, which starts a layer pinned to the base's release, and a guide to what a layer
+  holds, `docs/layers.md`.
 - The `qmk` module: build, flash, draw and show the QMK keyboards a layer declares.
 - The `compose_key` module: `Shift + Caps Lock` as Compose, with Omarchy's emoji sequences.
 - The `mise` module: mise, its shims on the `PATH`, and the tools a layer lists.
