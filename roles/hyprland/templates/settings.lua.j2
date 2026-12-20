@@ -13,4 +13,5 @@ hl.config({{ lua(hyprland_settings_wanted, '') }})
 
 return {
     bindings = {{ lua(hyprland_bindings_extra, '    ') }},
+    kb_options = {{ (hyprland_settings_wanted.input.kb_options | default('')) | to_json }},
 }

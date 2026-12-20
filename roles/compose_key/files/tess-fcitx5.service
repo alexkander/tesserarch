@@ -1,0 +1,17 @@
+[Unit]
+Description=Fcitx5, which turns the Compose sequences of ~/.XCompose into text for Wayland clients
+After=graphical-session.target
+PartOf=graphical-session.target
+# Started from a session without a display (ssh), it would stay active and useless.
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=dbus
+BusName=org.fcitx.Fcitx5
+ExecStart=/usr/bin/fcitx5 --replace --disable notificationitem
+# fcitx5 exits 0 when another instance holds its bus name.
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

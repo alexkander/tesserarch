@@ -1,0 +1,13 @@
+---
+# Without a graphical session (an ssh bootstrap) the unit's condition skips it; it starts at the next login.
+- name: Restart Fcitx5
+  ansible.builtin.systemd_service:
+    name: tess-fcitx5.service
+    scope: user
+    state: restarted
+    daemon_reload: true
+
+- name: Reload the compositor
+  ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/lib/tess/helpers/compositor reload"
+  changed_when: true
+  failed_when: false

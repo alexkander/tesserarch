@@ -226,7 +226,7 @@ if theme then theme() end
 local modules = io.popen('ls "$HOME"/.config/hypr/modules/*.lua 2>/dev/null')
 for path in modules:lines() do
     local module = loadfile(path)
-    if module then module(bind, mainMod) end
+    if module then module(bind, mainMod, settings) end
 end
 modules:close()
 

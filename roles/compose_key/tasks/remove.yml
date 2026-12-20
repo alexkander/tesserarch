@@ -1,0 +1,27 @@
+---
+- name: Stop Fcitx5
+  ansible.builtin.systemd_service:
+    name: tess-fcitx5.service
+    scope: user
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Remove the Compose key's configuration
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ compose_key_files | map(attribute='dest') | map('regex_replace', '^', compose_key_home ~ '/') + [compose_key_bindings] }}"
+  notify: Reload the compositor
+
+- name: Remove Fcitx5
+  community.general.pacman:
+    name: "{{ compose_key_pacman }}"
+    state: absent
+    extra_args: --recursive
+  become: true
+
+- name: Unmark the compose_key module
+  ansible.builtin.file:
+    path: "{{ compose_key_marker }}"
+    state: absent

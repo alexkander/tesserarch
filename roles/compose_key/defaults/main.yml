@@ -1,0 +1,19 @@
+---
+compose_key_pacman: [fcitx5, fcitx5-gtk, fcitx5-qt]
+compose_key_home: "{{ ansible_facts.env.HOME }}"
+compose_key_marker: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules/compose_key"
+compose_key_bindings: "{{ ansible_facts.env.HOME }}/.config/hypr/modules/compose_key.lua"
+compose_key_files:
+  - { src: XCompose, dest: .XCompose }
+  - { src: xkb/rules/evdev, dest: .config/xkb/rules/evdev }
+  - { src: xkb/symbols/tess, dest: .config/xkb/symbols/tess }
+  - { src: fcitx5/config, dest: .config/fcitx5/config }
+  - { src: fcitx5/profile, dest: .config/fcitx5/profile }
+  - { src: fcitx5/conf/wayland.conf, dest: .config/fcitx5/conf/wayland.conf }
+  - { src: fcitx5/conf/xcb.conf, dest: .config/fcitx5/conf/xcb.conf }
+  - { src: fcitx5/conf/clipboard.conf, dest: .config/fcitx5/conf/clipboard.conf }
+  - { src: fcitx5/conf/quickphrase.conf, dest: .config/fcitx5/conf/quickphrase.conf }
+  - { src: fcitx.conf, dest: .config/environment.d/40-fcitx.conf }
+  - { src: tess-fcitx5.service, dest: .config/systemd/user/tess-fcitx5.service }
+  - { src: org.fcitx.Fcitx5.service, dest: .local/share/dbus-1/services/org.fcitx.Fcitx5.service }
+  - { src: org.fcitx.Fcitx5.desktop, dest: .config/autostart/org.fcitx.Fcitx5.desktop }

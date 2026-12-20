@@ -1,0 +1,22 @@
+---
+- name: Look for the compose_key module on this machine
+  ansible.builtin.stat:
+    path: "{{ compose_key_marker }}"
+  register: compose_key_installed
+  tags: [compose_key]
+
+- name: Install the compose_key module
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags: [compose_key]
+  when: "'compose_key' in modules | default([])"
+  tags: [compose_key]
+
+- name: Remove the compose_key module
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [compose_key]
+  when: "'compose_key' not in modules | default([]) and compose_key_installed.stat.exists"
+  tags: [compose_key]

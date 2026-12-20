@@ -71,6 +71,8 @@
       tags: [secrets]
     - role: alexkander.tesserarch.tmux
       tags: [tmux]
+    - role: alexkander.tesserarch.compose_key
+      tags: [compose_key]
     - role: alexkander.tesserarch.mise
       tags: [mise]
     - role: alexkander.tesserarch.python

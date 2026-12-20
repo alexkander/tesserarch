@@ -1,0 +1,56 @@
+---
+- name: Create the directory of the modules installed here
+  ansible.builtin.file:
+    path: "{{ compose_key_marker | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Mark the compose_key module as installed here
+  ansible.builtin.copy:
+    dest: "{{ compose_key_marker }}"
+    content: ""
+    force: false
+    mode: "0644"
+
+- name: Install Fcitx5, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [compose_key]
+  vars:
+    packages_pacman_wanted: "{{ compose_key_pacman }}"
+
+- name: Create the Compose key's configuration directories
+  ansible.builtin.file:
+    path: "{{ compose_key_home }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ compose_key_files | map(attribute='dest') | map('dirname') | reject('equalto', '') | unique + [compose_key_bindings_dir] }}"
+  vars:
+    compose_key_bindings_dir: "{{ compose_key_bindings | dirname | relpath(compose_key_home) }}"
+
+- name: Install the Compose key's configuration
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ compose_key_home }}/{{ item.dest }}"
+    mode: "0644"
+    backup: true
+  loop: "{{ compose_key_files }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: Restart Fcitx5
+
+- name: Enable Fcitx5
+  ansible.builtin.systemd_service:
+    name: tess-fcitx5.service
+    scope: user
+    enabled: true
+    daemon_reload: true
+
+- name: Turn Shift + Caps Lock into Compose and give apps the input method
+  ansible.builtin.copy:
+    src: compose_key.lua
+    dest: "{{ compose_key_bindings }}"
+    mode: "0644"
+  notify: Reload the compositor

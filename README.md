@@ -76,6 +76,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Local services (module `docker`) | Docker, Compose and Buildx, with images and volumes in their own Btrfs subvolume, `@docker`, out of the snapshots; Postgres, MariaDB, Mongo, Redis, RabbitMQ, pgAdmin, phpMyAdmin and Redis Insight ready to add with `tess services add`, or your own compose file; `tess volumes` backs their volumes up and restores them ([docs/local-services.md](docs/local-services.md)); a panel lists them, and the app launcher has the added web tools | `SUPER + CTRL + ALT + S`; arrows or `j`/`k` move, `Enter` adds, starts or stops the selected one, `o` opens its page |
 | Backup | `tess backup`: what exists only on this machine (browser profiles, SSH, gnupg, the keyring, this desktop's settings, `Desktop`, `Documents`, `Pictures`, the local services' volumes and a bundle of the layer's clone) to a USB drive, encrypted with age, and back on a clean install (see below) | — |
 | Local secrets | `tess secrets`: a folder's secrets that no repository versions (`.env` files and others listed) carried to another machine in one file encrypted with age (see below) | — |
+| Compose key (module `compose_key`) | `Shift + Caps Lock`, as in Omarchy, then a sequence: `' e` gives `é`, `~ n` gives `ñ`, `m s` gives 😄 (Omarchy's emoji, in `~/.XCompose`). Fcitx5 reads the sequences for Wayland apps; Caps Lock alone stays Caps Lock | `Shift + Caps Lock` |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -151,6 +152,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Local services | [Docker](https://www.docker.com), [Compose](https://github.com/docker/compose) and [Buildx](https://github.com/docker/buildx), `tess services`, `tess volumes`; the panel, [Quickshell](https://quickshell.org) | `docker`, a module; `bar` | the BuildKit cache capped; containers resolve through the host; `docker` without sudo; removing the module keeps the subvolume, the added services and their volumes |
 | Backup | `tess backup`, with [age](https://age-encryption.org) and [udisks](https://github.com/storaged-project/udisks) to mount the drive | `backup` | a layer adds its apps' paths in `backup_include_extra` |
 | Local secrets | `tess secrets`, with [age](https://age-encryption.org) | `secrets` | the list of files, `tess-secrets.yml`, holds no secret and can be committed |
+| Compose key | an XKB option of its own, `tess:shift_caps_compose`, added to the machine's `kb_options`, and [Fcitx5](https://fcitx-im.org) as the input method | `compose_key`, a module | an `~/.XCompose` it replaces stays beside it as a dated backup |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -325,6 +327,7 @@ on that machine, so a program or a configuration put there by other means stays.
 | Module | What it adds |
 | --- | --- |
 | `ansible` | ansible-lint |
+| `compose_key` | `Shift + Caps Lock` as Compose, Omarchy's emoji sequences and Fcitx5 to read them |
 | `docker` | Docker, Compose and Buildx in their own Btrfs subvolume, `docker` without sudo, the predefined local services, `tess services` and `tess volumes` |
 | `kubernetes` | kubectl, Helm, Flux, the Kubernetes Python client, and Freelens from the AUR |
 | `mise` | mise, its shims on the `PATH` and the tools in `mise_tools` |
@@ -437,6 +440,7 @@ weather panel names it.
 | git | GPL-2.0-only |
 | age | BSD-3-Clause |
 | PyYAML | MIT |
+| Fcitx5 | LGPL-2.1-or-later |
 | udisks | GPL-2.0-or-later, LGPL-2.0-or-later |
 | GNOME Keyring | GPL-2.0-or-later, LGPL-2.1-or-later |
 | libsecret | LGPL-2.1-or-later |

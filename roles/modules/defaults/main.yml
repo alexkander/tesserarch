@@ -1,6 +1,7 @@
 ---
 modules_available:
   ansible: "ansible-lint, to check Ansible playbooks and roles"
+  compose_key: "Shift + Caps Lock as Compose, then a sequence: ' e gives é, m s gives an emoji; through Fcitx5"
   docker: "Docker, Compose and Buildx, data in its own Btrfs subvolume, docker without sudo; tess services and volumes"
   kubernetes: "kubectl, Helm, Flux, the Kubernetes Python client and Freelens"
   mise: "mise for per-user runtimes and tools, its shims on the PATH, and the tools in mise_tools"

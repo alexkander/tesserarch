@@ -1,0 +1,4 @@
+! include %S/evdev
+
+! option = symbols
+  tess:shift_caps_compose = +tess(shift_caps_compose)
