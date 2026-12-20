@@ -95,6 +95,7 @@ local function inAppOrTerminal(appKeys, terminalKeys)
 end
 
 bind(mainMod .. " + RETURN", "Terminal", hl.dsp.exec_cmd(terminal))
+bind(mainMod .. " + SHIFT + F", "File manager", hl.dsp.exec_cmd("nautilus --new-window"))
 bind(mainMod .. " + W", "Close window", hl.dsp.window.close())
 bind(mainMod .. " + ESCAPE", "Exit Hyprland", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 bind(mainMod .. " + SPACE", "Launch apps", hl.dsp.exec_cmd("quickshell ipc call launcher toggle"))

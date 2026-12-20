@@ -65,6 +65,8 @@
       tags: [git]
     - role: alexkander.tesserarch.recent_files
       tags: [recent_files]
+    - role: alexkander.tesserarch.file_manager
+      tags: [file_manager]
     - role: alexkander.tesserarch.backup
       tags: [backup]
     - role: alexkander.tesserarch.secrets

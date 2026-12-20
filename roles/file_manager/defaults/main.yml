@@ -1,0 +1,8 @@
+---
+file_manager_pacman: [nautilus]
+file_manager_desktop: org.gnome.Nautilus.desktop
+file_manager_gsettings:
+  - { schema: org.gtk.gtk4.Settings.FileChooser, key: show-hidden, value: "true" }
+  - { schema: org.gtk.Settings.FileChooser, key: show-hidden, value: "true" }
+  - { schema: org.gnome.nautilus.preferences, key: show-image-thumbnails, value: "'always'" }
+  - { schema: org.gnome.nautilus.preferences, key: thumbnail-limit, value: "uint64 256" }
