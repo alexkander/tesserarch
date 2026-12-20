@@ -1,0 +1,24 @@
+---
+- name: Remove the AWS SSO panel's binding
+  ansible.builtin.file:
+    path: "{{ aws_bindings }}"
+    state: absent
+  notify: Reload the compositor
+
+# The SSO sessions and profiles stay in ~/.aws/config.
+- name: Remove tess aws
+  ansible.builtin.file:
+    path: "{{ aws_tess }}"
+    state: absent
+
+- name: Remove the AWS CLI
+  community.general.pacman:
+    name: "{{ aws_pacman }}"
+    state: absent
+    extra_args: --recursive
+  become: true
+
+- name: Unmark the aws module
+  ansible.builtin.file:
+    path: "{{ aws_marker }}"
+    state: absent

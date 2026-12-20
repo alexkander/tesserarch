@@ -97,6 +97,8 @@
       tags: [nfs]
     - role: alexkander.tesserarch.sync
       tags: [sync]
+    - role: alexkander.tesserarch.aws
+      tags: [aws]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

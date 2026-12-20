@@ -1,0 +1,8 @@
+---
+aws_pacman: [aws-cli-v2, libnotify]
+aws_tess: "{{ ansible_facts.env.HOME }}/.local/lib/tess/aws"
+aws_marker: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules/aws"
+aws_bindings: "{{ ansible_facts.env.HOME }}/.config/hypr/modules/aws.lua"
+aws_config: "{{ ansible_facts.env.HOME }}/.aws/config"
+aws_sso_sessions: {}
+aws_sso_profiles: {}

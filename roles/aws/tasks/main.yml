@@ -1,0 +1,22 @@
+---
+- name: Look for the aws module on this machine
+  ansible.builtin.stat:
+    path: "{{ aws_marker }}"
+  register: aws_installed
+  tags: [aws]
+
+- name: Install the aws module
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags: [aws]
+  when: "'aws' in modules | default([])"
+  tags: [aws]
+
+- name: Remove the aws module
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [aws]
+  when: "'aws' not in modules | default([]) and aws_installed.stat.exists"
+  tags: [aws]

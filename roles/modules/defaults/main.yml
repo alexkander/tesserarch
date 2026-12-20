@@ -1,6 +1,7 @@
 ---
 modules_available:
   ansible: "ansible-lint, to check Ansible playbooks and roles"
+  aws: "the AWS CLI, tess aws and a panel to log in to the SSO profiles, and the ones in aws_sso_sessions and aws_sso_profiles"
   compose_key: "Shift + Caps Lock as Compose, then a sequence: ' e gives é, m s gives an emoji; through Fcitx5"
   docker: "Docker, Compose and Buildx, data in its own Btrfs subvolume, docker without sudo; tess services and volumes"
   kubernetes: "kubectl, Helm, Flux, the Kubernetes Python client and Freelens"

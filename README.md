@@ -80,6 +80,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Tailnet and VPN (modules `tailnet` and `vpn`) | the bar's shield, shown once the tailnet is joined or a VPN profile is registered, followed by the connected VPN's name and `tailnet` while each is connected; its panel: the tailnet on or off, and the registered OpenVPN profiles, AWS Client VPN's SAML ones included (see below) | `SUPER + SHIFT + V` opens it on the VPN profiles, `SUPER + SHIFT + T` on the tailnet; arrows or `j`/`k` move, `Enter` switches |
 | NAS shares (module `nfs`) | `tess nfs add`, `list` and `remove`: NFS shares mounted on first access, released after ten idle minutes or when their server goes away, and pinned in the file manager's sidebar (see below) | — |
 | Synced folders (module `sync`) | the bar's arrows, shown once a folder or device is added, turning while something transfers and red on an error; its panel lists the folders and devices (see below) | `SUPER + CTRL + ALT + Y`; arrows or `j`/`k` move, `Enter` opens the folder |
+| AWS SSO (module `aws`) | a panel with the SSO profiles in `~/.aws/config`, each with whether its login is still valid; `Enter` runs `aws sso login` for it, which opens the browser, and a notification reports the result. Profiles are added with `aws configure sso`, or listed by a layer in `aws_sso_sessions` and `aws_sso_profiles`; `tess aws list` and `tess aws login <profile>` do the same from a terminal | `SUPER + SHIFT + A`; arrows or `j`/`k` move, `Enter` logs in |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -160,6 +161,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | VPN | `tess vpn`; [NetworkManager](https://networkmanager.dev)'s OpenVPN plugin; for SAML profiles, the OpenVPN of [AWS Client VPN](https://aws.amazon.com/vpn/client-vpn-download/), pinned by version and checksum, as a system unit the user may start; `vpn-home-dns` on every network change; [systemd-resolved](https://systemd.io) | `vpn`, a module; `bar` | names resolve through systemd-resolved; the home domains in `vpn_home_dns_domains` stay on the home network's DNS even under a full-tunnel VPN |
 | NAS shares | [nfs-utils](https://linux-nfs.org), systemd automounts in `/etc/fstab`, `tess nfs`; `nfs-mounts-release` on every network change | `nfs`, a module | the shares are this machine's, in `/etc/nfs-mounts/shares.json`; disabling the module waits until none is left |
 | Synced folders | [Syncthing](https://syncthing.net) as a user service, `tess sync`; the panel, [Quickshell](https://quickshell.org) | `sync`, a module; `bar` | the device ID is generated once and kept; anonymous usage reporting declined |
+| AWS SSO | the [AWS CLI](https://aws.amazon.com/cli/), `tess aws`; the panel, [Quickshell](https://quickshell.org) | `aws`, a module; `bar` | the login state comes from the CLI's token cache, never the network; removing the module keeps `~/.aws/config` |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -415,6 +417,7 @@ on that machine, so a program or a configuration put there by other means stays.
 | Module | What it adds |
 | --- | --- |
 | `ansible` | ansible-lint |
+| `aws` | the AWS CLI, `tess aws` and the AWS SSO login panel |
 | `compose_key` | `Shift + Caps Lock` as Compose, Omarchy's emoji sequences and Fcitx5 to read them |
 | `docker` | Docker, Compose and Buildx in their own Btrfs subvolume, `docker` without sudo, the predefined local services, `tess services` and `tess volumes` |
 | `kubernetes` | kubectl, Helm, Flux, the Kubernetes Python client, and Freelens from the AUR |
@@ -493,6 +496,7 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `git_settings_extra` | git settings merged over the base's `git_settings`, as `{core.editor: vim}` |
 | `recent_files_remember` | `false` turns off the recent-files lists of GTK apps and LibreOffice and removes the recorded history |
 | `backup_include_extra`, `backup_decided_extra` | paths `tess backup` copies, as `[{path: .config/Code/User, exclude: [History]}]`, and paths it leaves out on purpose |
+| `aws_sso_sessions`, `aws_sso_profiles` | SSO sessions and profiles the `aws` module adds to `~/.aws/config`, as `{corp: {sso_start_url: https://example.awsapps.com/start, sso_region: eu-west-1}}` and `{dev: {sso_session: corp, sso_account_id: 111111111111, sso_role_name: Developer}}` |
 | `backup_repositories`, `backup_kept_elsewhere` | folders under `~` with git repositories, whose unpushed work the backup warns about, and folders another copy keeps; both stay out of the backup |
 | `modules` | the optional modules a new machine has, as `[tmux]`; a machine's own `~/.config/tesserarch/modules.yml` wins |
 | `mise_tools`, `mise_tools_extra` | the tools the `mise` module installs with `mise use --global`, as `[node, pnpm]` |
@@ -532,6 +536,7 @@ weather panel names it.
 | git | GPL-2.0-only |
 | age | BSD-3-Clause |
 | PyYAML | MIT |
+| AWS CLI | Apache-2.0 |
 | Syncthing | MPL-2.0 |
 | nfs-utils | GPL-2.0-or-later |
 | NetworkManager-openvpn, AWS Client VPN's OpenVPN | GPL-2.0-or-later, GPL-2.0 |

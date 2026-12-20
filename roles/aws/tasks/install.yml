@@ -1,0 +1,73 @@
+---
+- name: Create the directory of the modules installed here
+  ansible.builtin.file:
+    path: "{{ aws_marker | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Mark the aws module as installed here
+  ansible.builtin.copy:
+    dest: "{{ aws_marker }}"
+    content: ""
+    force: false
+    mode: "0644"
+
+- name: Install the AWS CLI, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [aws]
+  vars:
+    packages_pacman_wanted: "{{ aws_pacman }}"
+
+- name: Create the tess command directory
+  ansible.builtin.file:
+    path: "{{ aws_tess | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Install tess aws
+  ansible.builtin.copy:
+    src: aws
+    dest: "{{ aws_tess }}"
+    mode: "0755"
+
+- name: Create the directory of the modules' bindings
+  ansible.builtin.file:
+    path: "{{ aws_bindings | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Add the AWS SSO panel's binding
+  ansible.builtin.copy:
+    src: aws.lua
+    dest: "{{ aws_bindings }}"
+    mode: "0644"
+  notify: Reload the compositor
+
+- name: Create the AWS CLI's configuration directory
+  ansible.builtin.file:
+    path: "{{ aws_config | dirname }}"
+    state: directory
+    mode: "0700"
+  when: aws_sso_sessions | length > 0 or aws_sso_profiles | length > 0
+
+- name: Add the SSO sessions and profiles a layer lists to the AWS CLI's configuration
+  community.general.ini_file:
+    path: "{{ aws_config }}"
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    mode: "0600"
+  loop: "{{ aws_config_entries | from_json }}"
+  loop_control:
+    label: "[{{ item.section }}] {{ item.option }}"
+  vars:
+    aws_config_entries: >-
+      {% set found = namespace(entries=[]) %}
+      {% for kind, sections in [('sso-session', aws_sso_sessions), ('profile', aws_sso_profiles)] %}
+      {% for name, options in sections.items() %}{% for option, value in options.items() %}
+      {% set found.entries = found.entries + [{'section': kind ~ ' ' ~ name, 'option': option, 'value': value | string}] %}
+      {% endfor %}{% endfor %}{% endfor %}
+      {{ found.entries | to_json }}

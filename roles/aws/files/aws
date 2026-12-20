@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+
+import argparse
+import configparser
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("AWS_CONFIG_FILE", HOME / ".aws/config"))
+SSO_CACHE = HOME / ".aws/sso/cache"
+SUMMARY = "Log in to the AWS SSO profiles in ~/.aws/config."
+DETAILS = """\
+    tess aws list [--json]    each profile, with its SSO login's state
+    tess aws login <profile>  aws sso login --profile <profile>, with notifications
+    tess aws names            the profile names, one per line
+
+The profiles are read from the config file, so the panel opens without starting
+the AWS CLI, and whether a login is still valid comes from the CLI's token
+cache, never from the network. Add profiles with: aws configure sso
+"""
+
+
+class Failure(Exception):
+    pass
+
+
+def profiles():
+    config = configparser.RawConfigParser()
+    try:
+        config.read(CONFIG)
+    except configparser.Error as error:
+        raise Failure(f"cannot read {CONFIG}: {error}")
+    found = {}
+    for section in config.sections():
+        if section == "default":
+            found["default"] = config[section]
+        elif section.startswith("profile "):
+            found[section[len("profile "):].strip()] = config[section]
+    return found
+
+
+def cache_key(section):
+    key = section.get("sso_session") or section.get("sso_start_url")
+    return hashlib.sha1(key.encode()).hexdigest() if key else None
+
+
+def expiry(section):
+    key = cache_key(section)
+    if not key:
+        return None
+    try:
+        stamp = json.loads((SSO_CACHE / f"{key}.json").read_text())["expiresAt"]
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def describe(name, section):
+    entry = {
+        "name": name,
+        "sso": bool(cache_key(section)),
+        "session": section.get("sso_session") or "",
+        "account": section.get("sso_account_id") or "",
+        "role": section.get("sso_role_name") or "",
+        "region": section.get("region") or "",
+        "state": "no-sso",
+        "expires": "",
+    }
+    if entry["sso"]:
+        expires = expiry(section)
+        if expires is None:
+            entry["state"] = "logged-out"
+        else:
+            entry["expires"] = expires.astimezone().isoformat(timespec="minutes")
+            entry["state"] = "valid" if expires > datetime.now(timezone.utc) else "expired"
+    return entry
+
+
+def label(entry):
+    if entry["state"] == "valid":
+        return f"valid until {datetime.fromisoformat(entry['expires']):%H:%M}"
+    return {"expired": "expired", "logged-out": "not logged in", "no-sso": "no SSO"}[entry["state"]]
+
+
+def show_list(as_json):
+    entries = [describe(name, section) for name, section in profiles().items()]
+    if as_json:
+        print(json.dumps(entries))
+        return
+    if not entries:
+        print(f"No AWS profiles in {CONFIG}. Add one with: aws configure sso")
+        return
+    width = max(len(entry["name"]) for entry in entries)
+    for entry in entries:
+        print(f"{entry['name']:<{width}}  {label(entry)}")
+
+
+def notify(headline, body="", urgent=False):
+    subprocess.run(["notify-send", "-a", "AWS SSO", *(["-u", "critical"] if urgent else []),
+                    headline, *([body] if body else [])], capture_output=True)
+
+
+def login(name):
+    found = profiles()
+    if name not in found:
+        raise Failure(f"no profile named {name!r}; known: {', '.join(found) or 'none'}")
+    if not cache_key(found[name]):
+        raise Failure(f"profile {name!r} does not log in through SSO")
+    notify(f"AWS {name}", "Confirm the login in the browser")
+    try:
+        done = subprocess.run(["aws", "sso", "login", "--profile", name],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    except OSError as error:
+        notify(f"AWS {name} login failed", str(error), urgent=True)
+        raise Failure(str(error))
+    if done.returncode != 0:
+        lines = (done.stderr or done.stdout).strip().splitlines()
+        reason = lines[-1] if lines else f"aws exited with {done.returncode}"
+        notify(f"AWS {name} login failed", reason, urgent=True)
+        raise Failure(reason)
+    notify(f"AWS {name} logged in", label(describe(name, found[name])))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess aws", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", required=True, metavar="VERB")
+    list_parser = verbs.add_parser("list", help="each profile, with its SSO login's state")
+    list_parser.add_argument("--json", action="store_true")
+    verbs.add_parser("login", help="aws sso login for a profile").add_argument("profile")
+    verbs.add_parser("names", help="the profile names, one per line")
+    args = parser.parse_args(argv)
+    try:
+        if args.verb == "list":
+            show_list(args.json)
+        elif args.verb == "login":
+            login(args.profile)
+        else:
+            print("\n".join(profiles()))
+    except Failure as failure:
+        print(f"tess aws: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
