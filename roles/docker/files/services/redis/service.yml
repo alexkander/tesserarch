@@ -1,0 +1,2 @@
+description: Redis 8, no password, loopback only
+urls: [redis://127.0.0.1:6379]

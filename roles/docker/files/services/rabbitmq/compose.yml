@@ -1,0 +1,33 @@
+services:
+  rabbitmq:
+    # A 3.13 volume opens in 4.x only if every feature flag was enabled on 3.13 first.
+    image: rabbitmq:4.3.2-management
+    restart: unless-stopped
+    container_name: rabbitmq
+    hostname: rabbitmq
+    # Read only when rabbitmq_data is empty.
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?}
+    ports:
+      - 127.0.0.1:5672:5672
+      - 127.0.0.1:15672:15672
+      - 127.0.0.1:15692:15692
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - local-services
+
+networks:
+  local-services:
+    external: true
+
+volumes:
+  rabbitmq_data:
+    external: true

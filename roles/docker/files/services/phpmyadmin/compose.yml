@@ -1,0 +1,24 @@
+services:
+  phpmyadmin:
+    image: phpmyadmin:5.2.3
+    restart: unless-stopped
+    container_name: phpmyadmin
+    hostname: phpmyadmin
+    environment:
+      # No auto-login: it would hand MariaDB root to any page loaded from 127.0.0.1.
+      PMA_HOST: mysqldb
+    ports:
+      - 127.0.0.1:8382:80
+    healthcheck:
+      # curl, as the image sets allow_url_fopen=Off and PHP cannot open a URL.
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - local-services
+
+networks:
+  local-services:
+    external: true

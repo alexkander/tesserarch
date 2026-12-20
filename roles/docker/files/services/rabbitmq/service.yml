@@ -1,0 +1,7 @@
+title: RabbitMQ
+description: RabbitMQ 4 with its management UI
+urls: [amqp://127.0.0.1:5672, http://127.0.0.1:15672]
+settings:
+  RABBITMQ_DEFAULT_USER: admin
+secrets:
+  RABBITMQ_DEFAULT_PASS: generate

@@ -73,6 +73,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Tmux (module `tmux`) | Omarchy's tmux keys and theme (prefix `Ctrl + Space`); sessions saved every 5 minutes by tmux-resurrect and continuum and restored when tmux starts, Claude Code as `claude --continue`; `tess tmux` attaches to the last used session, after a reboot once the restore is done | `SUPER + ALT + RETURN` |
 | Runtimes (module `mise`) | [mise](https://mise.jdx.dev) for per-user runtimes and tools, such as Node or pnpm, its shims on the desktop's and a login shell's `PATH`, and the tools a layer lists in `mise_tools` installed at their latest version; the updates panel lists and updates them | — |
 | Developer tools (modules `python`, `ansible`, `kubernetes`, `opentofu`, `opencode`) | uv and Poetry; ansible-lint; kubectl, Helm, Flux, the Kubernetes Python client and Freelens; OpenTofu; opencode | — |
+| Local services (module `docker`) | Docker, Compose and Buildx, with images and volumes in their own Btrfs subvolume, `@docker`, out of the snapshots; Postgres, MariaDB, Mongo, Redis, RabbitMQ, pgAdmin, phpMyAdmin and Redis Insight ready to add with `tess services add`, or your own compose file; `tess volumes` backs their volumes up and restores them ([docs/local-services.md](docs/local-services.md)); a panel lists them, and the app launcher has the added web tools | `SUPER + CTRL + ALT + S`; arrows or `j`/`k` move, `Enter` adds, starts or stops the selected one, `o` opens its page |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -145,6 +146,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Tmux | [tmux](https://github.com/tmux/tmux), with [tpm](https://github.com/tmux-plugins/tpm), [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect) and [tmux-continuum](https://github.com/tmux-plugins/tmux-continuum) at pinned versions | `tmux`, a module | the saved sessions in `~/.local/share/tmux/resurrect` stay when the module is removed |
 | Runtimes | [mise](https://mise.jdx.dev) | `mise`, a module | the tools stay in `~/.local/share/mise` and `~/.config/mise` when the module is removed; a module's login-shell settings go in `~/.config/tesserarch/profile.d/` |
 | Developer tools | [uv](https://github.com/astral-sh/uv), [Poetry](https://python-poetry.org), [ansible-lint](https://github.com/ansible/ansible-lint), [kubectl](https://kubernetes.io), [Helm](https://helm.sh), [Flux](https://fluxcd.io), [the Kubernetes Python client](https://github.com/kubernetes-client/python), [Freelens](https://github.com/freelensapp/freelens), [OpenTofu](https://opentofu.org), [opencode](https://opencode.ai) | `python`, `ansible`, `kubernetes`, `opentofu`, `opencode`, modules | each installs its packages and removes them when turned off |
+| Local services | [Docker](https://www.docker.com), [Compose](https://github.com/docker/compose) and [Buildx](https://github.com/docker/buildx), `tess services`, `tess volumes`; the panel, [Quickshell](https://quickshell.org) | `docker`, a module; `bar` | the BuildKit cache capped; containers resolve through the host; `docker` without sudo; removing the module keeps the subvolume, the added services and their volumes |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -231,6 +233,7 @@ on that machine, so a program or a configuration put there by other means stays.
 | Module | What it adds |
 | --- | --- |
 | `ansible` | ansible-lint |
+| `docker` | Docker, Compose and Buildx in their own Btrfs subvolume, `docker` without sudo, the predefined local services, `tess services` and `tess volumes` |
 | `kubernetes` | kubectl, Helm, Flux, the Kubernetes Python client, and Freelens from the AUR |
 | `mise` | mise, its shims on the `PATH` and the tools in `mise_tools` |
 | `opencode` | opencode, the AI coding agent for the terminal |
@@ -359,7 +362,7 @@ weather panel names it.
 | PipeWire | MIT, LGPL-2.1-or-later |
 | WirePlumber, brightnessctl, grim, slurp, wf-recorder, tpm, tmux-resurrect, tmux-continuum, mise | MIT |
 | tmux | ISC (BSD-style) |
-| kubectl, Helm, Flux, the Kubernetes Python client | Apache-2.0 |
+| kubectl, Helm, Flux, the Kubernetes Python client, Docker, Compose, Buildx | Apache-2.0 |
 | OpenTofu | MPL-2.0 |
 | opencode, Poetry, Freelens | MIT |
 | uv | MIT or Apache-2.0 |

@@ -1,0 +1,6 @@
+description: MongoDB 8
+urls: [mongodb://127.0.0.1:27017]
+settings:
+  MONGO_INITDB_ROOT_USERNAME: root
+secrets:
+  MONGO_INITDB_ROOT_PASSWORD: generate

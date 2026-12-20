@@ -9,6 +9,7 @@
     - "{{ tmux_config_dir }}/tmux.conf"
     - "{{ tmux_config_dir }}/tess-resurrect-save"
     - "{{ tmux_config_dir }}/plugins"
+  notify: Reload the compositor
 
 - name: Remove tmux
   community.general.pacman:

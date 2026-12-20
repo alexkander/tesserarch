@@ -6,6 +6,7 @@
   loop:
     - "{{ mise_bindings }}"
     - "{{ mise_profile }}"
+  notify: Reload the compositor
 
 - name: Remove mise
   community.general.pacman:

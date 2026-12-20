@@ -1,0 +1,4 @@
+description: MariaDB 12, user root
+urls: [mysql://127.0.0.1:3306]
+secrets:
+  MARIADB_ROOT_PASSWORD: generate

@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+
+import argparse
+import datetime
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HELPER_IMAGE = "busybox:1.37"
+PREFIX = "tess-volumes-"
+FOLDER = re.compile("^" + re.escape(PREFIX) + r"\d{14}$")
+SUFFIX = ".tar.gz"
+VOLUME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+SUMMARY = "Copy the local services' Docker volumes to and from .tar.gz files, one per volume."
+DETAILS = f"""\
+    tess volumes list                    every volume of the added services, and who uses it
+    tess volumes backup [VOLUME...]      one VOLUME{SUFFIX} each into ./{PREFIX}YYYYMMDDHHmmss/;
+                                         with no names, every volume of the added services
+    tess volumes restore [VOLUME...] [--yes]
+                                         inside such a folder: put each archive back into its volume
+
+backup stops the running containers that use a volume while it copies it, then starts them again.
+restore refuses while a running container uses a volume it would replace, and asks before replacing
+one that exists, unless --yes. The archives are not encrypted and hold the services' passwords.
+"""
+
+
+class Fail(Exception):
+    pass
+
+
+def run(args, **kwargs):
+    done = subprocess.run(args, capture_output="stdin" not in kwargs and "stdout" not in kwargs,
+                          text="stdin" not in kwargs and "stdout" not in kwargs, **kwargs)
+    if done.returncode != 0:
+        detail = (done.stderr or b"")
+        detail = detail.decode(errors="replace") if isinstance(detail, bytes) else detail
+        raise Fail(f"{' '.join(args[:3])} failed" + (f": {detail.strip().splitlines()[-1]}" if detail.strip() else ""))
+    return done
+
+
+def docker(*args, **kwargs):
+    return run(["docker", *args], **kwargs)
+
+
+def known():
+    done = subprocess.run([str(Path.home() / ".local/bin/tess"), "services", "volumes"],
+                          capture_output=True, text=True)
+    return [line.split()[1] for line in done.stdout.splitlines() if len(line.split()) == 2]
+
+
+def exists(volume):
+    return subprocess.run(["docker", "volume", "inspect", volume], capture_output=True).returncode == 0
+
+
+def users(volume):
+    return docker("ps", "--filter", f"volume={volume}", "--format", "{{.Names}}").stdout.split()
+
+
+def check(names):
+    for name in names:
+        if not VOLUME.match(name):
+            raise Fail(f"not a volume name: {name}")
+
+
+def list_volumes(_args):
+    volumes = known()
+    if not volumes:
+        print("No added service keeps a volume. Add one with: tess services add NAME")
+        return 0
+    width = max(map(len, volumes))
+    for volume in volumes:
+        if not exists(volume):
+            print(f"{volume:<{width}}  not created yet")
+            continue
+        running = users(volume)
+        print(f"{volume:<{width}}  exists" + (f", in use by {', '.join(running)}" if running else ""))
+    return 0
+
+
+def export(volume, target):
+    partial = target.with_name(target.name + ".part")
+    try:
+        with open(partial, "wb") as f:
+            docker("run", "--rm", "-v", f"{volume}:/v:ro", HELPER_IMAGE, "tar", "-C", "/v", "-czf", "-", ".", stdout=f)
+        partial.rename(target)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
+def backup(args):
+    check(args.volumes)
+    volumes = args.volumes or known()
+    if not volumes:
+        raise Fail("no volumes to back up: no added service keeps one")
+    folder = Path.cwd() / f"{PREFIX}{datetime.datetime.now():%Y%m%d%H%M%S}"
+    folder.mkdir(mode=0o700)
+    print(f"Backing up into {folder}")
+    done, skipped, failed = [], [], []
+    for volume in volumes:
+        if not exists(volume):
+            print(f"{volume}: not created yet, skipped")
+            skipped.append(volume)
+            continue
+        running = users(volume)
+        try:
+            if running:
+                print(f"{volume}: stopping {', '.join(running)}", flush=True)
+                docker("stop", *running)
+            export(volume, folder / f"{volume}{SUFFIX}")
+            print(f"{volume}: {volume}{SUFFIX}")
+            done.append(volume)
+        except Fail as error:
+            print(f"{volume}: failed, {error}")
+            failed.append(volume)
+        finally:
+            if running:
+                print(f"{volume}: starting {', '.join(running)}", flush=True)
+                docker("start", *running)
+    return summary(done, skipped, failed)
+
+
+def restore(args):
+    check(args.volumes)
+    here = Path.cwd()
+    if not FOLDER.match(here.name):
+        raise Fail(f"run it inside a {PREFIX}YYYYMMDDHHmmss folder that backup made")
+    archives = {p.name[:-len(SUFFIX)]: p for p in sorted(here.glob(f"*{SUFFIX}")) if VOLUME.match(p.name[:-len(SUFFIX)])}
+    missing = [v for v in args.volumes if v not in archives]
+    if missing:
+        raise Fail(f"no archive here for {', '.join(missing)}")
+    volumes = args.volumes or list(archives)
+    if not volumes:
+        raise Fail(f"no *{SUFFIX} archives in {here}")
+    present = [v for v in volumes if exists(v)]
+    busy = {v: users(v) for v in present}
+    busy = {v: c for v, c in busy.items() if c}
+    if busy:
+        raise Fail("nothing restored; in use by running containers: "
+                   + "; ".join(f"{v} by {', '.join(c)}" for v, c in busy.items())
+                   + ". Stop their services with tess services down NAME first")
+    if present and not args.yes and not sys.stdin.isatty():
+        raise Fail(f"{', '.join(present)} already exist; confirm in a terminal, or pass --yes")
+    done, skipped, failed = [], [], []
+    for volume in volumes:
+        if volume in present and not args.yes:
+            if input(f"{volume} exists; replace everything it holds? [y/N] ").strip().lower() != "y":
+                skipped.append(volume)
+                continue
+        try:
+            if volume not in present:
+                docker("volume", "create", volume)
+            docker("run", "--rm", "-v", f"{volume}:/v", HELPER_IMAGE, "find", "/v", "-mindepth", "1", "-delete")
+            with open(archives[volume], "rb") as f:
+                docker("run", "--rm", "-i", "-v", f"{volume}:/v", HELPER_IMAGE, "tar", "-C", "/v", "-xzpf", "-", stdin=f)
+            print(f"{volume}: restored")
+            done.append(volume)
+        except Fail as error:
+            print(f"{volume}: failed, {error}")
+            failed.append(volume)
+    return summary(done, skipped, failed)
+
+
+def summary(done, skipped, failed):
+    print(f"Done: {len(done)} {'volume' if len(done) == 1 else 'volumes'}"
+          + (f", skipped {', '.join(skipped)}" if skipped else "")
+          + (f", failed {', '.join(failed)}" if failed else "") + ".")
+    return 1 if failed else 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess volumes", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", metavar="VERB", required=True)
+    verbs.add_parser("list", help="the added services' volumes").set_defaults(func=list_volumes)
+    sub = verbs.add_parser("backup", help="copy volumes into a new folder here")
+    sub.add_argument("volumes", nargs="*")
+    sub.set_defaults(func=backup)
+    sub = verbs.add_parser("restore", help="put the archives of this folder back")
+    sub.add_argument("volumes", nargs="*")
+    sub.add_argument("--yes", action="store_true")
+    sub.set_defaults(func=restore)
+    args = parser.parse_args(argv)
+    if subprocess.run(["docker", "version"], capture_output=True).returncode != 0:
+        print("tess volumes: Docker does not answer; tess services list says why", file=sys.stderr)
+        return 1
+    try:
+        return args.func(args)
+    except Fail as error:
+        print(f"tess volumes: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

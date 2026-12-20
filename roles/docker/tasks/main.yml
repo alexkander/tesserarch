@@ -1,0 +1,22 @@
+---
+- name: Look for the docker module on this machine
+  ansible.builtin.stat:
+    path: "{{ docker_marker }}"
+  register: docker_installed
+  tags: [docker]
+
+- name: Install the docker module
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags: [docker]
+  when: "'docker' in modules | default([])"
+  tags: [docker]
+
+- name: Remove the docker module
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [docker]
+  when: "'docker' not in modules | default([]) and docker_installed.stat.exists"
+  tags: [docker]

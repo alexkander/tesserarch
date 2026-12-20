@@ -1,0 +1,30 @@
+---
+docker_pacman: [docker, docker-compose, docker-buildx]
+docker_data_dir: /var/lib/docker
+docker_subvolume: "@docker"
+docker_bridge_ip: 172.17.0.1
+docker_daemon_settings:
+  bip: "{{ docker_bridge_ip }}/16"
+  dns:
+    - "{{ docker_bridge_ip }}"
+  log-driver: json-file
+  log-opts:
+    max-size: 10m
+    max-file: "5"
+  builder:
+    gc:
+      enabled: true
+      policy:
+        - keepDuration: 24h
+          filter: ["unused-for=24h"]
+        - reservedSpace: 2GB
+          maxUsedSpace: 10GB
+          minFreeSpace: 15GB
+docker_resolved_dropin: /etc/systemd/resolved.conf.d/20-docker-dns.conf
+docker_services_catalogue: /usr/local/share/tess/services
+docker_commands:
+  - services
+  - volumes
+docker_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+docker_marker: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules/docker"
+docker_bindings: "{{ ansible_facts.env.HOME }}/.config/hypr/modules/docker.lua"

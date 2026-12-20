@@ -7,6 +7,7 @@ import sys
 USAGE = """\
 usage: compositor windows         the geometry of each window on the screens, one "x,y wxh" per line
        compositor monitors        the connected displays, as JSON
+       compositor reload          read the configuration again, a module's bindings included
        compositor monitor-rules [--dry-run]
                                   apply the display rules read as JSON on stdin: a list of
                                   {output, disabled, mode, position, scale, mirror}
@@ -79,6 +80,8 @@ def main(argv):
     try:
         if argv == ["windows"]:
             windows()
+        elif argv == ["reload"]:
+            hyprctl("reload")
         elif argv == ["monitors"]:
             monitors()
         elif argv[:1] == ["monitor-rules"] and argv[1:] in ([], ["--dry-run"]):

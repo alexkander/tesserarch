@@ -1,0 +1,3 @@
+title: phpMyAdmin
+description: phpMyAdmin for the mariadb service; log in as root
+urls: [http://127.0.0.1:8382]

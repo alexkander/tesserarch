@@ -1,0 +1,86 @@
+---
+- name: Check whether Docker is installed
+  ansible.builtin.command: pacman -Q docker
+  register: docker_present
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Remove the local services panel's binding
+  ansible.builtin.file:
+    path: "{{ docker_bindings }}"
+    state: absent
+  notify: Reload the compositor
+
+# Added services, their settings and secrets stay in ~/.config, and their volumes in the subvolume.
+- name: Remove tess services, tess volumes and the predefined services
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ docker_commands | map('regex_replace', '^', docker_tess_dir ~ '/') + [docker_services_catalogue | dirname] }}"
+  become: true
+
+- name: Find the local services' launcher entries
+  ansible.builtin.find:
+    paths: "{{ ansible_facts.env.HOME }}/.local/share/applications"
+    patterns: tess-services-*.desktop
+  register: docker_launchers
+
+- name: Remove the local services' launcher entries
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ docker_launchers.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+- name: Stop Docker
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: [docker.socket, docker.service]
+  become: true
+  when: docker_present.rc == 0
+
+- name: Read the docker group's members
+  ansible.builtin.command: getent group docker
+  register: docker_group_entry
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Take the user out of the docker group
+  ansible.builtin.command: gpasswd --delete {{ ansible_facts.env.USER | quote }} docker
+  changed_when: true
+  become: true
+  when: ansible_facts.env.USER in (docker_group_entry.stdout.split(':')[-1].split(',') if docker_group_entry.rc == 0 else [])
+
+# The subvolume itself stays, so enabling the module again brings the images and volumes back.
+- name: Unmount Docker's subvolume from its data folder
+  ansible.posix.mount:
+    path: "{{ docker_data_dir }}"
+    state: absent
+  become: true
+
+- name: Remove the daemon settings and the resolver on the bridge
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/docker/daemon.json
+    - "{{ docker_resolved_dropin }}"
+  become: true
+  notify: Restart systemd-resolved
+
+- name: Remove Docker, Compose and Buildx
+  community.general.pacman:
+    name: "{{ docker_pacman }}"
+    state: absent
+    extra_args: --recursive
+  become: true
+
+- name: Unmark the docker module
+  ansible.builtin.file:
+    path: "{{ docker_marker }}"
+    state: absent

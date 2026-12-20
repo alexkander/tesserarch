@@ -35,6 +35,7 @@
     src: mise.lua
     dest: "{{ mise_bindings }}"
     mode: "0644"
+  notify: Reload the compositor
 
 - name: Put mise's shims on a login shell's PATH
   ansible.builtin.copy:

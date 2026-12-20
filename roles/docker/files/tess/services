@@ -1,0 +1,509 @@
+#!/usr/bin/env python3
+
+import argparse
+import getpass
+import grp
+import html.parser
+import json
+import os
+import re
+import secrets
+import shutil
+import string
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import yaml
+
+CATALOGUE = Path("/usr/local/share/tess/services")
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tesserarch/services"
+STATE = CONFIG / "services.yml"
+SETTINGS = CONFIG / "settings.env"
+SECRETS = CONFIG / "secrets.env"
+NETWORK = "local-services"
+SOCKET = "/var/run/docker.sock"
+APPLICATIONS = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "applications"
+LAUNCHER = "tess-services-{}.desktop"
+ICONS = APPLICATIONS.parent / "icons/tess-services"
+ICON_TYPES = {"image/png": ".png", "image/svg+xml": ".svg", "image/x-icon": ".ico", "image/vnd.microsoft.icon": ".ico"}
+NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+REQUIRED = re.compile(r"\$\{([A-Za-z0-9_]+):\?")
+SUMMARY = "Local services: Docker Compose apps this machine adds by hand, each with its own volumes."
+DETAILS = f"""\
+    tess services list [--json]      the added services, running or not, then the predefined ones
+    tess services add NAME           add a predefined service
+    tess services add NAME --file F  add your own compose file as the service NAME
+    tess services remove NAME        forget a stopped service; its volumes stay
+    tess services up NAME            create its network and volumes, then start it
+    tess services down NAME          stop it; its volumes stay
+    tess services status [NAME]      docker compose ps
+    tess services volumes [NAME]     each service and its volumes, one per line
+    tess services logs NAME          follow its logs
+    tess services open NAME          open its web page in the default browser; starts the service
+                                     first when it is stopped
+
+Every added service with a web page also has an entry in the app launcher, which runs open.
+Nothing starts by itself until it is up; after that Docker restarts it at boot until it is down.
+Settings go in {SETTINGS} and passwords in {SECRETS}; a secret may be an op:// reference,
+read from 1Password when the service starts. Volumes are backed up with tess volumes.
+"""
+
+
+class Fail(Exception):
+    pass
+
+
+def read_env(path):
+    values = {}
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return values
+    for line in lines:
+        key, sep, value = line.strip().partition("=")
+        if sep and key and not key.startswith("#"):
+            values[key.strip()] = value.strip().strip("'\"")
+    return values
+
+
+def append_env(path, values, private=False):
+    if not values:
+        return
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    path.touch(mode=0o600 if private else 0o644, exist_ok=True)
+    if private:
+        path.chmod(0o600)
+    text = path.read_text()
+    with open(path, "a") as f:
+        if text and not text.endswith("\n"):
+            f.write("\n")
+        for key, value in values.items():
+            f.write(f"{key}={value}\n")
+
+
+def state():
+    try:
+        with open(STATE) as f:
+            return list((yaml.safe_load(f) or {}).get("predefined") or [])
+    except OSError:
+        return []
+
+
+def save_state(names):
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    temporary = STATE.with_suffix(".tmp")
+    with open(temporary, "w") as f:
+        yaml.safe_dump({"predefined": sorted(set(names))}, f, default_flow_style=False)
+    temporary.replace(STATE)
+
+
+def predefined():
+    return sorted(p.parent.name for p in CATALOGUE.glob("*/compose.yml"))
+
+
+def own():
+    return sorted(p.parent.name for p in CONFIG.glob("*/compose.yml"))
+
+
+def added():
+    return sorted(set(state()) | set(own()))
+
+
+def directory(name):
+    if (CONFIG / name / "compose.yml").exists():
+        return CONFIG / name
+    if name in state():
+        return CATALOGUE / name
+    raise Fail(f"no service called {name} has been added. Added: {', '.join(added()) or 'none'}")
+
+
+def metadata(name):
+    try:
+        with open(CATALOGUE / name / "service.yml") as f:
+            return yaml.safe_load(f) or {}
+    except OSError:
+        return {}
+
+
+def compose_file(path):
+    with open(path) as f:
+        return yaml.safe_load(f) or {}
+
+
+def volumes(name, path=None):
+    found = {}
+    for key, spec in (compose_file(path or directory(name) / "compose.yml").get("volumes") or {}).items():
+        spec = spec if isinstance(spec, dict) else {}
+        external = bool(spec.get("external"))
+        found[spec.get("name") or (key if external else f"{name}_{key}")] = external
+    return found
+
+
+def machine():
+    zone = os.path.realpath("/etc/localtime")
+    return {
+        "PUID": str(os.getuid()),
+        "PGID": str(os.getgid()),
+        "TZ": zone.split("/zoneinfo/", 1)[1] if "/zoneinfo/" in zone else "UTC",
+    }
+
+
+def resolve(value):
+    if not value.startswith("op://"):
+        return value
+    done = subprocess.run(["op", "read", value], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Fail(f"1Password could not read {value}: {done.stderr.strip() or 'is it unlocked?'}")
+    return done.stdout.rstrip("\n")
+
+
+def environment(name, starting=False):
+    folder = directory(name)
+    needed = list(dict.fromkeys(REQUIRED.findall((folder / "compose.yml").read_text())))
+    settings, secret = read_env(SETTINGS), read_env(SECRETS)
+    values = {**machine(), **{k: os.path.expanduser(v) for k, v in settings.items()}}
+    if not starting:
+        # Compose interpolates the whole file for every command, but only up uses the values.
+        return {**os.environ, **{key: "-" for key in needed}, **secret, **values}
+    missing = [key for key in needed if key not in values and not secret.get(key)]
+    if missing:
+        raise Fail(f"{name} needs {', '.join(missing)}: set them in {SECRETS} (a value or an op:// reference)"
+                   f" or {SETTINGS}")
+    for key in needed:
+        if key in secret and key not in values:
+            values[key] = resolve(secret[key])
+    for key, value in settings.items():
+        if key.endswith("_DIR") and key in needed:
+            Path(os.path.expanduser(value)).mkdir(parents=True, exist_ok=True)
+    return {**os.environ, **values}
+
+
+def compose(name, *args, env=None, check=True):
+    folder = directory(name)
+    command = ["docker", "compose", "--project-name", name, "--project-directory", str(folder),
+               "--file", str(folder / "compose.yml"), *args]
+    done = subprocess.run(command, env=env or environment(name))
+    if check and done.returncode != 0:
+        raise Fail(f"docker compose {args[0]} failed for {name}")
+    return done.returncode
+
+
+def docker(*args):
+    return subprocess.run(["docker", *args], capture_output=True, text=True)
+
+
+def create(*args):
+    done = docker(*args)
+    if done.returncode != 0:
+        raise Fail(f"docker {' '.join(args)} failed: {done.stderr.strip()}")
+
+
+def projects():
+    done = docker("compose", "ls", "--all", "--format", "json")
+    try:
+        return {p["Name"]: p["Status"] for p in json.loads(done.stdout or "[]")}
+    except (ValueError, KeyError):
+        return {}
+
+
+def urls(name):
+    return metadata(name).get("urls") or []
+
+
+def web_pages(name):
+    return [url for url in urls(name) if url.startswith(("http://", "https://"))]
+
+
+class IconLinks(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "link" and "icon" in (attrs.get("rel") or "").lower().split() and attrs.get("href"):
+            size = max((int(n) for n in re.findall(r"(\d+)x\d+", attrs.get("sizes") or "")), default=0)
+            self.links.append((attrs["href"].lower().split("?")[0].endswith(".png"), size, attrs["href"]))
+
+
+def fetch(url):
+    with urllib.request.urlopen(url, timeout=1) as response:
+        return response.headers.get_content_type(), response.read()
+
+
+def fetch_icon(name, page):
+    try:
+        kind, body = fetch(page)
+        parser = IconLinks()
+        if kind == "text/html":
+            parser.feed(body.decode(errors="replace"))
+        for _, _, href in sorted(parser.links, reverse=True) + [(False, 0, "/favicon.ico")]:
+            kind, body = fetch(urllib.parse.urljoin(page, href))
+            if kind in ICON_TYPES and body:
+                ICONS.mkdir(parents=True, exist_ok=True)
+                (ICONS / f"{name}{ICON_TYPES[kind]}").write_bytes(body)
+                return
+    except (OSError, ValueError):
+        pass
+
+
+def icon(name, running):
+    found = sorted(ICONS.glob(f"{name}.*"))
+    if not found and running:
+        fetch_icon(name, web_pages(name)[0])
+        found = sorted(ICONS.glob(f"{name}.*"))
+    return str(found[0]) if found else "applications-internet"
+
+
+def sync_launchers():
+    wanted = {}
+    running = projects()
+    for name in added():
+        if web_pages(name):
+            title = metadata(name).get("title") or name
+            wanted[LAUNCHER.format(name)] = (
+                "[Desktop Entry]\nType=Application\n"
+                f"Name={title}\nComment=Open the local {title}\n"
+                f"Exec={Path.home() / '.local/bin/tess'} services open {name}\n"
+                f"Icon={icon(name, running.get(name, '').startswith('running'))}\n"
+                "Terminal=false\nCategories=Development;\n")
+    APPLICATIONS.mkdir(parents=True, exist_ok=True)
+    for path in APPLICATIONS.glob(LAUNCHER.format("*")):
+        if path.name not in wanted:
+            path.unlink()
+    for path in ICONS.glob("*"):
+        if path.stem not in added():
+            path.unlink()
+    for filename, content in wanted.items():
+        path = APPLICATIONS / filename
+        if not path.exists() or path.read_text() != content:
+            path.write_text(content)
+
+
+def reachable():
+    if docker("version", "--format", "{{.Server.Version}}").returncode == 0:
+        return
+    if not os.access(SOCKET, os.R_OK | os.W_OK):
+        try:
+            joined = getpass.getuser() in grp.getgrnam("docker").gr_mem
+        except KeyError:
+            joined = False
+        if joined:
+            raise Fail("this session started before you joined the docker group: log out and back in")
+        raise Fail("you cannot use Docker: run tess module enable docker")
+    raise Fail(f"Docker does not answer: {docker('version').stderr.strip()}")
+
+
+def entries():
+    running = projects()
+    found = []
+    for name in added() + [n for n in predefined() if n not in added()]:
+        status = running.get(name, "")
+        found.append({
+            "name": name,
+            "added": name in added(),
+            "kind": "own" if (CONFIG / name / "compose.yml").exists() else "predefined",
+            "state": "running" if status.startswith("running") and "exited" not in status
+                     else "partly" if "running" in status else "stopped",
+            "description": metadata(name).get("description", ""),
+            "urls": urls(name),
+        })
+    return found
+
+
+def list_services(args):
+    if args.json:
+        print(json.dumps(entries()))
+        return
+    running = projects()
+    names = added()
+    width = max(map(len, names + predefined()), default=8)
+    if names:
+        print("Added")
+        for name in names:
+            kind = "predefined" if name in state() else "own"
+            print(f"  {name:<{width}}  {running.get(name, 'stopped'):<12} {kind:<10}  {' '.join(urls(name))}")
+    rest = [name for name in predefined() if name not in names]
+    if rest:
+        print("Predefined, add with: tess services add NAME")
+        for name in rest:
+            print(f"  {name:<{width}}  {metadata(name).get('description', '')}")
+
+
+def check_own_volumes(name, path):
+    owners = {volume: other for other in added() for volume in volumes(other)}
+    shared = {volume: owners[volume] for volume in volumes(name, path) if volume in owners}
+    if shared:
+        raise Fail("each service keeps its data in its own volumes, and these belong to another: "
+                   + ", ".join(f"{v} ({s})" for v, s in shared.items()))
+
+
+def add(args):
+    name = args.name
+    if not NAME.match(name):
+        raise Fail(f"not a service name: {name}; use lower case letters, digits, - and _")
+    if name in added():
+        raise Fail(f"{name} is already added")
+    if args.file:
+        source = Path(args.file).expanduser()
+        if not source.is_file():
+            raise Fail(f"no file {source}")
+        check_own_volumes(name, source)
+        (CONFIG / name).mkdir(parents=True)
+        shutil.copyfile(source, CONFIG / name / "compose.yml")
+        print(f"Added {name} from {source}; its copy is {CONFIG / name / 'compose.yml'}.")
+        print(f"Start it with: tess services up {name}")
+        return
+    if name not in predefined():
+        raise Fail(f"no predefined service {name}; predefined: {', '.join(predefined())}."
+                   " Add your own with --file")
+    check_own_volumes(name, CATALOGUE / name / "compose.yml")
+    info = metadata(name)
+    settings, secret = read_env(SETTINGS), read_env(SECRETS)
+    append_env(SETTINGS, {k: v for k, v in (info.get("settings") or {}).items() if k not in settings})
+    alphabet = string.ascii_letters + string.digits
+    wanted = {k: kind for k, kind in (info.get("secrets") or {}).items() if not secret.get(k)}
+    append_env(SECRETS, {k: "".join(secrets.choice(alphabet) for _ in range(40))
+                         for k, kind in wanted.items() if kind == "generate"}, private=True)
+    save_state(state() + [name])
+    print(f"Added {name}.")
+    generated = [k for k, kind in wanted.items() if kind == "generate"]
+    asked = [k for k, kind in wanted.items() if kind != "generate"]
+    if generated:
+        print(f"New passwords for {', '.join(generated)} are in {SECRETS}; replace one with an op:// reference"
+              " before the first up to use a password you already have.")
+    if asked:
+        print(f"Set {', '.join(asked)} in {SECRETS} (a value or an op:// reference) before the first up.")
+    print(f"Start it with: tess services up {name}")
+
+
+def remove(args):
+    name = args.name
+    folder = directory(name)
+    if projects().get(name, "").startswith("running"):
+        raise Fail(f"{name} is running; stop it first with: tess services down {name}")
+    kept = list(volumes(name))
+    if folder.parent == CONFIG:
+        shutil.rmtree(folder)
+    save_state([n for n in state() if n != name])
+    print(f"Removed {name}.")
+    if kept:
+        print(f"Its volumes stay: {', '.join(kept)}. Delete one with: docker volume rm NAME")
+
+
+def up(args):
+    name = args.name
+    env = environment(name, starting=True)
+    path = directory(name) / "compose.yml"
+    if NETWORK in (compose_file(path).get("networks") or {}) and docker("network", "inspect", NETWORK).returncode != 0:
+        create("network", "create", "--driver", "bridge", NETWORK)
+        print(f"Created network {NETWORK}")
+    for volume, external in volumes(name).items():
+        if external and docker("volume", "inspect", volume).returncode != 0:
+            create("volume", "create", volume)
+            print(f"Created volume {volume}")
+    # docker.socket alone never starts the daemon at boot, and restart: unless-stopped needs it running.
+    if subprocess.run(["systemctl", "is-enabled", "--quiet", "docker.service"]).returncode != 0:
+        if not sys.stdin.isatty():
+            raise Fail(f"the first start enables docker.service with sudo: run tess services up {name} in a terminal")
+        print("Enabling docker.service, so the service comes back at boot; it may ask for your sudo password.")
+        subprocess.run(["sudo", "systemctl", "enable", "docker.service"], check=True)
+    compose(name, "up", "--detach", "--wait", env=env)
+
+
+def down(args):
+    compose(args.name, "down")
+
+
+def status(args):
+    for name in [args.name] if args.name else added():
+        if not args.name:
+            print(f"== {name}", flush=True)
+        compose(name, "ps", "--all", check=False)
+
+
+def logs(args):
+    compose(args.name, "logs", "--follow", "--tail", "100", check=False)
+
+
+def list_volumes(args):
+    for name in [args.name] if args.name else added():
+        for volume in volumes(name):
+            print(f"{name} {volume}")
+
+
+def wait_for(url, seconds=60):
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            urllib.request.urlopen(url, timeout=2)
+            return
+        except urllib.error.HTTPError:
+            return
+        except OSError:
+            if time.monotonic() > deadline:
+                raise Fail(f"{url} did not answer within {seconds} seconds")
+            time.sleep(1)
+
+
+def open_page(args):
+    directory(args.name)
+    pages = web_pages(args.name)
+    if not pages:
+        raise Fail(f"{args.name} has no web page to open")
+    if not projects().get(args.name, "").startswith("running"):
+        print(f"Starting {args.name}", flush=True)
+        up(args)
+        wait_for(pages[0])
+    os.execvp("xdg-open", ["xdg-open", pages[0]])
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess services", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", metavar="VERB", required=True)
+    sub = verbs.add_parser("list", help="added and predefined services")
+    sub.add_argument("--json", action="store_true")
+    sub.set_defaults(func=list_services)
+    sub = verbs.add_parser("add", help="add a predefined service, or your own with --file")
+    sub.add_argument("name")
+    sub.add_argument("--file")
+    sub.set_defaults(func=add)
+    for verb, func, text in (("remove", remove, "forget a stopped service"), ("up", up, "start a service"),
+                             ("down", down, "stop a service"), ("logs", logs, "follow a service's logs"),
+                             ("open", open_page, "open a service's web page")):
+        sub = verbs.add_parser(verb, help=text)
+        sub.add_argument("name")
+        sub.set_defaults(func=func)
+    for verb, func, text in (("status", status, "docker compose ps"),
+                             ("volumes", list_volumes, "each added service and its volumes, one per line")):
+        sub = verbs.add_parser(verb, help=text)
+        sub.add_argument("name", nargs="?")
+        sub.set_defaults(func=func)
+    args = parser.parse_args(argv)
+    if not shutil.which("docker"):
+        print("tess services: Docker is not installed. Enable it with: tess module enable docker", file=sys.stderr)
+        return 1
+    try:
+        reachable()
+        try:
+            args.func(args)
+        finally:
+            sync_launchers()
+    except Fail as error:
+        print(f"tess services: {error}", file=sys.stderr)
+        if args.verb == "open" and not sys.stderr.isatty():
+            subprocess.run(["notify-send", "--app-name=Local services", f"Could not open {args.name}", str(error)])
+        return 1
+    except KeyboardInterrupt:
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

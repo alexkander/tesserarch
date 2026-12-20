@@ -86,3 +86,4 @@
     src: tmux.lua
     dest: "{{ tmux_bindings }}"
     mode: "0644"
+  notify: Reload the compositor

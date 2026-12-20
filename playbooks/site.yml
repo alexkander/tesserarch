@@ -79,6 +79,8 @@
       tags: [opentofu]
     - role: alexkander.tesserarch.opencode
       tags: [opencode]
+    - role: alexkander.tesserarch.docker
+      tags: [docker]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

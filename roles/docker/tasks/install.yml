@@ -1,0 +1,198 @@
+---
+- name: Create the directory of the modules installed here
+  ansible.builtin.file:
+    path: "{{ docker_marker | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Mark the docker module as installed here
+  ansible.builtin.copy:
+    dest: "{{ docker_marker }}"
+    content: ""
+    force: false
+    mode: "0644"
+
+- name: Install Docker, Compose and Buildx, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [docker]
+  vars:
+    packages_pacman_wanted: "{{ docker_pacman }}"
+
+- name: Read how / is mounted
+  ansible.builtin.command: findmnt --json --output SOURCE,FSTYPE,OPTIONS,UUID --target /
+  register: docker_root_mount
+  changed_when: false
+  check_mode: false
+
+- name: Read how Docker's data folder is mounted
+  ansible.builtin.command: findmnt --noheadings --output TARGET --mountpoint {{ docker_data_dir }}
+  register: docker_data_mount
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Note the root filesystem
+  ansible.builtin.set_fact:
+    docker_root: "{{ (docker_root_mount.stdout | from_json).filesystems[0] }}"
+
+- name: Read the Btrfs subvolumes
+  ansible.builtin.command: btrfs subvolume list /
+  register: docker_subvolumes
+  changed_when: false
+  check_mode: false
+  become: true
+  when: docker_root.fstype == 'btrfs'
+
+# Kept out of / so snapper's snapshots neither hold deleted images nor roll databases back.
+- name: Create Docker's own subvolume beside @
+  ansible.builtin.shell: |
+    set -eu
+    top=$(mktemp -d)
+    mount -o subvolid=5 {{ docker_root.source | regex_replace('\[.*\]$', '') | quote }} "$top"
+    trap 'umount "$top"; rmdir "$top"' EXIT
+    btrfs subvolume create "$top/{{ docker_subvolume }}"
+  changed_when: true
+  become: true
+  when:
+    - docker_root.fstype == 'btrfs'
+    - docker_subvolumes.stdout_lines | select('match', '.* path ' ~ docker_subvolume ~ '$') | list | length == 0
+
+- name: Check that Docker's data folder holds nothing yet
+  ansible.builtin.find:
+    paths: "{{ docker_data_dir }}"
+    file_type: any
+    hidden: true
+  register: docker_data_contents
+  become: true
+  when:
+    - docker_root.fstype == 'btrfs'
+    - docker_data_mount.rc != 0
+
+- name: Stop before hiding existing Docker data under the subvolume
+  ansible.builtin.fail:
+    msg: "{{ docker_data_dir }} already holds data outside {{ docker_subvolume }}. Move it into the subvolume, or remove it, and run the module again."
+  when:
+    - docker_root.fstype == 'btrfs'
+    - docker_data_mount.rc != 0
+    - docker_data_contents.matched | default(0) > 0
+
+- name: Mount Docker's subvolume on its data folder
+  ansible.posix.mount:
+    path: "{{ docker_data_dir }}"
+    src: "UUID={{ docker_root.uuid }}"
+    fstype: btrfs
+    opts: "{{ (docker_root.options.split(',') | reject('match', '^subvol(id)?=') | list + ['subvol=/' ~ docker_subvolume]) | join(',') }}"
+    state: mounted
+  become: true
+  when: docker_root.fstype == 'btrfs'
+
+- name: Create Docker's configuration directory
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Configure the Docker daemon
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ docker_daemon_settings | to_nice_json }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart Docker if it runs
+
+# Containers cannot reach resolved's 127.0.0.53, so it also listens on the bridge: VPN and home domains keep resolving inside them.
+- name: Create resolved's drop-in directory
+  ansible.builtin.file:
+    path: "{{ docker_resolved_dropin | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Let containers use the host's resolver through the Docker bridge
+  ansible.builtin.copy:
+    dest: "{{ docker_resolved_dropin }}"
+    content: |
+      [Resolve]
+      DNSStubListenerExtra={{ docker_bridge_ip }}
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart systemd-resolved
+
+- name: Start Docker on first use
+  ansible.builtin.systemd_service:
+    name: docker.socket
+    enabled: true
+    state: started
+  become: true
+
+- name: Let the user run docker without sudo
+  ansible.builtin.user:
+    name: "{{ ansible_facts.env.USER }}"
+    groups: docker
+    append: true
+  become: true
+  notify: Say when the docker group takes effect
+
+- name: Install the predefined local services
+  ansible.builtin.copy:
+    src: services/
+    dest: "{{ docker_services_catalogue }}/"
+    owner: root
+    group: root
+    mode: preserve
+    directory_mode: "0755"
+  become: true
+
+- name: Find the installed predefined services
+  ansible.builtin.find:
+    paths: "{{ docker_services_catalogue }}"
+    file_type: directory
+  register: docker_services_installed
+
+- name: Remove the predefined services the repo no longer has
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ docker_services_installed.files | rejectattr('path', 'in', docker_services_shipped) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  vars:
+    docker_services_shipped: >-
+      {{ query('community.general.filetree', role_path ~ '/files/services') | selectattr('state', 'eq', 'directory')
+         | map(attribute='path') | reject('search', '/') | map('regex_replace', '^', docker_services_catalogue ~ '/') }}
+  become: true
+
+- name: Create the directories of tess and of the modules' bindings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ docker_tess_dir }}"
+    - "{{ docker_bindings | dirname }}"
+
+- name: Install tess services and tess volumes
+  ansible.builtin.copy:
+    src: "tess/{{ item }}"
+    dest: "{{ docker_tess_dir }}/{{ item }}"
+    mode: "0755"
+  loop: "{{ docker_commands }}"
+
+- name: Add the local services panel's binding
+  ansible.builtin.copy:
+    src: docker.lua
+    dest: "{{ docker_bindings }}"
+    mode: "0644"
+  notify: Reload the compositor

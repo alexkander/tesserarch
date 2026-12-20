@@ -128,6 +128,12 @@ ShellRoot {
     compositor: compositor
   }
 
+  Services {
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
+    compositor: compositor
+  }
+
   Notifications {
     id: notifications
     theme: theme

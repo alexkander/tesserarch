@@ -1,6 +1,7 @@
 ---
 modules_available:
   ansible: "ansible-lint, to check Ansible playbooks and roles"
+  docker: "Docker, Compose and Buildx, data in its own Btrfs subvolume, docker without sudo; tess services and volumes"
   kubernetes: "kubectl, Helm, Flux, the Kubernetes Python client and Freelens"
   mise: "mise for per-user runtimes and tools, its shims on the PATH, and the tools in mise_tools"
   opencode: "opencode, the AI coding agent for the terminal"

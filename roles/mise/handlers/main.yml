@@ -1,0 +1,5 @@
+---
+- name: Reload the compositor
+  ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/lib/tess/helpers/compositor reload"
+  changed_when: true
+  failed_when: false

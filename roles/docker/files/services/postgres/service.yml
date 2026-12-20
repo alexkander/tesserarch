@@ -1,0 +1,7 @@
+description: PostgreSQL 18, TLS on with a snakeoil certificate
+urls: [postgresql://127.0.0.1:5432]
+settings:
+  POSTGRES_USER: postgres
+  POSTGRES_DB: postgres
+secrets:
+  POSTGRES_PASSWORD: generate

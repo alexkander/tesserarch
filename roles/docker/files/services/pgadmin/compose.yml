@@ -1,0 +1,61 @@
+services:
+  pgadmin:
+    image: dpage/pgadmin4:9.16
+    restart: unless-stopped
+    container_name: pgadmin
+    hostname: pgadmin
+    environment:
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      # Unused in desktop mode, but the entrypoint refuses to start without them.
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:?}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?}
+      PGPASS_FILE: /pgpass
+    # Read only when the entrypoint creates pgadmin_data's configuration database.
+    configs:
+      - source: servers
+        target: /pgadmin4/servers.json
+      - source: pgpass
+        target: /pgpass
+    ports:
+      - 127.0.0.1:5050:80
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    healthcheck:
+      test: ["CMD", "/venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1/misc/ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - local-services
+
+# Inline, so the password reaches the container without a file on the host.
+configs:
+  servers:
+    content: |
+      {
+        "Servers": {
+          "1": {
+            "Name": "local",
+            "Group": "Servers",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "${POSTGRES_DB:?}",
+            "Username": "${POSTGRES_USER:?}",
+            "SSLMode": "prefer",
+            "PassFile": "/var/lib/pgadmin/.pgpass"
+          }
+        }
+      }
+  pgpass:
+    content: |
+      postgres:5432:*:${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}
+
+networks:
+  local-services:
+    external: true
+
+volumes:
+  pgadmin_data:
+    external: true
