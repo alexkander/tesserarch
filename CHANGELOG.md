@@ -54,6 +54,7 @@ layer pins a version, and a major version tells it the release needs something f
 - The `aws` module: the AWS CLI and a panel to log in to the SSO profiles.
 - `tess layer new`, which starts a layer pinned to the base's release, and a guide to what a layer
   holds, `docs/layers.md`.
+- The logo, the wordmark and the icons, in `assets/logo/`.
 - `tools/thermal-test`, to measure and compare how a machine cools under load.
 - `vm/`, to try the base in a QEMU/KVM virtual machine from a clean, unattended Arch install.
 - The `qmk` module: build, flash, draw and show the QMK keyboards a layer declares.

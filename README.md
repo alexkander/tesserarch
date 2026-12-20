@@ -1,5 +1,7 @@
 # tesserarch
 
+<p align="center"><img src="assets/logo/tesserarch-logo.svg" alt="tesserarch" width="160"></p>
+
 A desktop built from scratch on plain Arch Linux with Hyprland and Quickshell, installing only what
 is actually used, published as an Ansible collection that your own desktop builds on.
 
@@ -629,4 +631,8 @@ its licence in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 ## Licence
 
 The code is under the [MIT licence](LICENSE). The wallpapers are under
-[CC BY 4.0](roles/wallpapers/LICENSE).
+[CC BY 4.0](roles/wallpapers/LICENSE). The logo, the wordmark and the icons, in `assets/logo/`
+(dark and light, with and without their background, as SVG and PNG), are under the MIT licence too.
+
+tesserarch is not affiliated with or endorsed by Arch Linux. Arch Linux is a trademark of its
+respective owners; the logo only evokes its shape.

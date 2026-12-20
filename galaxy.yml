@@ -17,3 +17,4 @@ build_ignore:
   - .ansible
   - tools
   - vm
+  - assets
