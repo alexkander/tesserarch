@@ -63,6 +63,13 @@
   when: keyring_vscode.stat.exists
   tags: [keyring]
   block:
+    # VS Code makes the folder only when it first starts.
+    - name: Create VS Code's settings folder
+      ansible.builtin.file:
+        path: "{{ keyring_vscode_argv | dirname }}"
+        state: directory
+        mode: "0755"
+
     - name: Create VS Code's argv.json
       ansible.builtin.copy:
         dest: "{{ keyring_vscode_argv }}"
