@@ -49,6 +49,8 @@
       tags: [night_light]
     - role: alexkander.tesserarch.sysmon
       tags: [sysmon]
+    - role: alexkander.tesserarch.clipboard
+      tags: [clipboard]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

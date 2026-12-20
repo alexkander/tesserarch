@@ -105,6 +105,12 @@ ShellRoot {
     compositor: compositor
   }
 
+  Clipboard {
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 14 })
+    compositor: compositor
+  }
+
   Notifications {
     id: notifications
     theme: theme

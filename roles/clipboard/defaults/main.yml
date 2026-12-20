@@ -1,0 +1,3 @@
+---
+clipboard_pacman: [wl-clipboard]
+clipboard_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"

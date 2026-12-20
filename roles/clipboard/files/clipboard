@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+USAGE = """\
+usage: tess clipboard capture               read what was just copied and print it as a JSON line
+       tess clipboard copy text             copy the text on stdin, to the clipboard and the primary selection
+       tess clipboard copy image <mime> <path>
+
+The clipboard history's helper. wl-paste --watch runs capture after every copy; a copy a password
+manager marks as secret is left out. The history panel copies an entry back, then asks the
+compositor to press the paste key.
+"""
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "quickshell"
+IMAGES = STATE / "clipboard-images"
+IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/tiff"]
+TEXT_TYPES = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"]
+# How password managers (KeePassXC, KDE) mark a copied secret.
+SECRET_HINT = "x-kde-passwordManagerHint"
+LIMIT_BYTES = 10 * 1024 * 1024
+
+
+def read(*command):
+    # The owner streams the copy and can stall without closing it, so every read is bounded.
+    try:
+        done = subprocess.run(command, capture_output=True, timeout=2)
+    except subprocess.TimeoutExpired:
+        return b""
+    return done.stdout if done.returncode == 0 else b""
+
+
+def capture():
+    sys.stdin.buffer.read()
+    types = read("wl-paste", "--list-types").decode(errors="replace").split("\n")
+    if SECRET_HINT in types:
+        return
+    stamp = int(time.time() * 1000)
+    for mime in IMAGE_TYPES:
+        if mime in types:
+            data = read("wl-paste", "--type", mime)
+            if not data or len(data) > LIMIT_BYTES:
+                return
+            IMAGES.mkdir(mode=0o700, parents=True, exist_ok=True)
+            path = IMAGES / f"{hashlib.sha256(data).hexdigest()}.{mime.split('/')[1].replace('jpeg', 'jpg')}"
+            if not path.exists():
+                path.write_bytes(data)
+                path.chmod(0o600)
+            print(json.dumps({"type": "image", "mime": mime, "path": str(path), "time": stamp}), flush=True)
+            return
+    if any(mime in types for mime in TEXT_TYPES):
+        data = read("wl-paste", "--type", "text", "--no-newline")
+        text = data.decode(errors="replace")
+        if text.strip() and len(data) <= LIMIT_BYTES:
+            print(json.dumps({"type": "text", "text": text, "time": stamp}), flush=True)
+
+
+def copy(args):
+    if args == ["text"]:
+        data = sys.stdin.buffer.read()
+        for target in ([], ["--primary"]):
+            subprocess.run(["wl-copy", *target], input=data, check=True)
+    elif args[:1] == ["image"] and len(args) == 3:
+        with open(args[2], "rb") as image:
+            subprocess.run(["wl-copy", "--type", args[1]], stdin=image, check=True)
+    else:
+        sys.exit(USAGE)
+
+
+def main(argv):
+    if argv == ["capture"]:
+        capture()
+    elif argv[:1] == ["copy"]:
+        copy(argv[1:])
+    elif argv[:1] in (["-h"], ["--help"]):
+        sys.stdout.write(USAGE)
+    else:
+        sys.stderr.write(USAGE)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

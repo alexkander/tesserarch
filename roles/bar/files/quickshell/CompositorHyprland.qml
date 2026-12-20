@@ -35,6 +35,24 @@ QtObject {
     Quickshell.execDetached(["sh", "-c", "pidof hyprlock || hyprlock"])
   }
 
+  // Shift+Insert pastes in GTK, Qt, browsers and terminals alike; Alacritty takes it from the primary selection.
+  function paste() {
+    pasteKey.state = "down"
+    pasteKey.restart()
+  }
+
+  property Timer pasteKey: Timer {
+    property string state: "down"
+    interval: state === "down" ? 150 : 50
+    onTriggered: {
+      Hyprland.dispatch(`hl.dsp.send_key_state({ mods = "SHIFT", key = "Insert", state = "${state}" })`)
+      if (state === "down") {
+        state = "up"
+        restart()
+      }
+    }
+  }
+
   property Process bindingsReader: Process {
     running: true
     command: ["hyprctl", "binds", "-j"]

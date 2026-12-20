@@ -27,6 +27,10 @@ Scope {
     backend.item?.lock()
   }
 
+  function paste() {
+    backend.item?.paste()
+  }
+
   LazyLoader {
     id: backend
     active: !!source

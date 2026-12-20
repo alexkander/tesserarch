@@ -1,0 +1,24 @@
+---
+- name: Install the Wayland clipboard tools, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [clipboard]
+  vars:
+    packages_pacman_wanted: "{{ clipboard_pacman }}"
+  tags: [clipboard]
+
+- name: Create the tess command directory
+  ansible.builtin.file:
+    path: "{{ clipboard_tess_dir }}"
+    state: directory
+    mode: "0755"
+  tags: [clipboard]
+
+- name: Install tess clipboard
+  ansible.builtin.copy:
+    src: clipboard
+    dest: "{{ clipboard_tess_dir }}/clipboard"
+    mode: "0755"
+  tags: [clipboard]

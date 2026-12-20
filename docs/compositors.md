@@ -9,7 +9,7 @@ between them in `playbooks/site.yml` and in each split role.
 | --- | --- |
 | the `hyprland` role | the compositor itself, its portal, `hyprland.lua` (settings, bindings, window and layer rules, start hooks) and the session's start command |
 | `roles/theme/templates/hyprland.lua.j2`, `hyprlock.conf.j2` | the theme's colours for Hyprland and for hyprlock |
-| `roles/bar/files/quickshell/CompositorHyprland.qml` | the bar's backend: workspaces, focused screen, bindings, exit and lock; `Compositor.qml` loads it when Hyprland runs |
+| `roles/bar/files/quickshell/CompositorHyprland.qml` | the bar's backend: workspaces, focused screen, bindings, exit, lock and the paste key; `Compositor.qml` loads it when Hyprland runs |
 | `roles/idle/tasks/hyprland.yml` | hyprlock and hypridle, and hypridle's service |
 | `roles/night_light/tasks/hyprland.yml` | hyprsunset and its service |
 | `tess idle apply`, `tess night apply` | they write `hypridle.conf` and `hyprsunset.conf`; the settings they keep in `~/.config/tesserarch` are not tied to any compositor |
