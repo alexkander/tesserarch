@@ -1,0 +1,430 @@
+#!/usr/bin/env python3
+
+import argparse
+import csv
+import glob
+import json
+import os
+import platform
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+HELP = """\
+Measure how this machine cools under sustained CPU load, and compare runs.
+
+A run idles, loads every CPU, then cools down, sampling once a second. The load is
+stress-ng's matrixprod when stress-ng is on the PATH, otherwise one Python busy loop per
+CPU; runs are comparable only with the same load. Nothing is installed.
+
+Results go to DIR/<machine>/<os>/<date>-<label>/ (DIR defaults to
+$XDG_STATE_HOME/tess/thermal), so different machines, or systems on one machine, never
+mix. <run> is that directory's name. See docs/thermal-tests.md.
+
+Power figures need read access to the RAPL energy counter, which only root has after a
+boot: sudo chmod o+r /sys/class/powercap/intel-rapl:0/energy_uj
+"""
+
+# The test, fixed so that runs years apart or on other machines stay comparable.
+STRESS = ["stress-ng", "--cpu", "0", "--cpu-method", "matrixprod", "--quiet"]
+BURN = "import sys, time\nend = time.monotonic() + float(sys.argv[1])\nx = 1.0\nwhile time.monotonic() < end:\n    for _ in range(200000):\n        x = x * 1.0000001 + 1e-9\n"
+SAMPLE_S = 1
+CPU_SENSORS = ("coretemp", "k10temp", "zenpower")
+
+
+def read(path, default=None):
+    try:
+        return open(path).read().strip()
+    except OSError:
+        return default
+
+
+def read_int(path, default=None):
+    try:
+        return int(read(path))
+    except (TypeError, ValueError):
+        return default
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def output(command):
+    try:
+        return subprocess.run(command, capture_output=True, text=True).stdout.strip() or None
+    except FileNotFoundError:
+        return None
+
+
+def os_release():
+    fields = {}
+    for line in (read("/etc/os-release") or "").splitlines():
+        key, _, value = line.partition("=")
+        fields[key] = value.strip('"')
+    return fields
+
+
+def machine_name():
+    # Lenovo keeps the model in product_version and a part number in product_name.
+    vendor = read("/sys/class/dmi/id/sys_vendor", "")
+    model = read("/sys/class/dmi/id/product_version", "")
+    if not model or model.lower() in ("none", "to be filled by o.e.m."):
+        model = read("/sys/class/dmi/id/product_name", "unknown")
+    return f"{vendor} {model}".strip()
+
+
+def environment():
+    rel = os_release()
+    cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), "")
+    return {
+        "machine": machine_name(),
+        "cpu": cpu,
+        "os": " ".join(filter(None, (rel.get("PRETTY_NAME"), rel.get("BUILD_ID") or rel.get("VERSION_ID")))),
+        "kernel": platform.release(),
+    }
+
+
+def load_name():
+    if shutil.which("stress-ng"):
+        version = (output(["stress-ng", "--version"]) or "").split()
+        return f"stress-ng {version[2] if len(version) > 2 else '?'} matrixprod"
+    return "python busy loop"
+
+
+def cpu_count():
+    return len(os.sched_getaffinity(0))
+
+
+class Load:
+    def __init__(self, seconds):
+        if shutil.which("stress-ng"):
+            self.procs = [subprocess.Popen(STRESS + ["--timeout", f"{seconds}s"])]
+        else:
+            self.procs = [subprocess.Popen([sys.executable, "-I", "-c", BURN, str(seconds)]) for _ in range(cpu_count())]
+
+    def wait(self):
+        for p in self.procs:
+            p.wait()
+
+    def stop(self):
+        for p in self.procs:
+            if p.poll() is None:
+                p.terminate()
+
+
+def rapl():
+    # intel-rapl-mmio repeats the package counter on newer Intel CPUs; the MSR one is the reference.
+    for d in sorted(glob.glob("/sys/class/powercap/*"), key=lambda d: "-mmio" in d):
+        if read(f"{d}/name") == "package-0":
+            return d
+    return None
+
+
+def conditions():
+    cpu0 = "/sys/devices/system/cpu/cpu0/cpufreq"
+    batteries = sorted(glob.glob("/sys/class/power_supply/BAT*"))
+    ac = [read_int(f"{d}/online") for d in glob.glob("/sys/class/power_supply/*") if read(f"{d}/type") == "Mains"]
+    no_turbo = read_int("/sys/devices/system/cpu/intel_pstate/no_turbo")
+    boost = read_int("/sys/devices/system/cpu/cpufreq/boost")
+    return {
+        "load": load_name(),
+        "cpus": cpu_count(),
+        "power_profile": output(["powerprofilesctl", "get"]),
+        "governor": read(f"{cpu0}/scaling_governor"),
+        "epp": read(f"{cpu0}/energy_performance_preference"),
+        "turbo": (not no_turbo) if no_turbo is not None else (bool(boost) if boost is not None else None),
+        "ac_online": bool(ac and all(ac)) if ac else None,
+        "battery_status": ", ".join(read(f"{b}/status", "?") for b in batteries) or None,
+        "uptime_min": round(float(read("/proc/uptime").split()[0]) / 60),
+        "load_1m": float(read("/proc/loadavg").split()[0]),
+    }
+
+
+def preflight(c):
+    warnings = []
+    if c["ac_online"] is False:
+        warnings.append("not on AC power")
+    if c["battery_status"] and "Charging" in c["battery_status"].split(", "):
+        warnings.append("battery is charging, which heats the chassis")
+    if c["uptime_min"] < 10:
+        warnings.append(f"booted {c['uptime_min']} min ago; wait until 10")
+    if c["load_1m"] > 1:
+        warnings.append(f"1-minute load is {c['load_1m']}; close what is running")
+    if c["turbo"] is False:
+        warnings.append("turbo is disabled")
+    if not shutil.which("stress-ng"):
+        warnings.append("stress-ng is not on the PATH; the load is a Python busy loop, lighter than matrixprod")
+    for w in warnings:
+        print(f"warning: {w}", file=sys.stderr)
+
+
+def results_dir(args):
+    root = args.dir or os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "tess", "thermal")
+    return os.path.join(root, slug(machine_name()), slug(os_release().get("ID", "linux")))
+
+
+class Sensors:
+    def __init__(self):
+        cpu = next((d for d in sorted(glob.glob("/sys/class/hwmon/hwmon*")) if read(f"{d}/name") in CPU_SENSORS), None)
+        if not cpu:
+            sys.exit(f"no CPU temperature sensor ({', '.join(CPU_SENSORS)}) found")
+        self.fan = next((os.path.dirname(p) for p in sorted(glob.glob("/sys/class/hwmon/hwmon*/fan1_input"))), None)
+        self.temps = sorted(glob.glob(f"{cpu}/temp*_input"), key=lambda p: int(re.search(r"temp(\d+)_", p)[1]))
+        self.labels = [read(p.replace("_input", "_label"), os.path.basename(p)) for p in self.temps]
+        self.cpus = sorted(glob.glob("/sys/devices/system/cpu/cpu[0-9]*"))
+        self.rapl = rapl()
+
+    def sample(self):
+        temps = [read_int(p) / 1000 for p in self.temps]
+        freqs = [read_int(f"{c}/cpufreq/scaling_cur_freq", 0) / 1000 for c in self.cpus]
+        return {
+            "temps": temps,
+            "freq_avg": statistics.mean(freqs),
+            "fan": read_int(f"{self.fan}/fan1_input") if self.fan else None,
+            "energy": read_int(f"{self.rapl}/energy_uj") if self.rapl else None,
+            "core_thr": sum(read_int(f"{c}/thermal_throttle/core_throttle_count", 0) for c in self.cpus),
+            "pkg_thr": read_int(f"{self.cpus[0]}/thermal_throttle/package_throttle_count", 0),
+        }
+
+
+def run(args):
+    sensors = Sensors()
+    name = f"{datetime.now():%Y-%m-%d}-{args.label}"
+    out = os.path.join(results_dir(args), name)
+    os.makedirs(out, exist_ok=True)
+    max_energy = read_int(f"{sensors.rapl}/max_energy_range_uj") if sensors.rapl else None
+    if not sensors.rapl or read_int(f"{sensors.rapl}/energy_uj") is None:
+        hint = f": sudo chmod o+r {sensors.rapl}/energy_uj" if sensors.rapl else ""
+        print(f"warning: RAPL energy counter unreadable, power will be empty{hint}", file=sys.stderr)
+
+    cond = conditions()
+    preflight(cond)
+    print(f"running {args.idle} s idle, {args.load} s load, {args.cool} s cooldown into {out}", file=sys.stderr)
+
+    rows, load = [], None
+    t0 = prev_t = time.monotonic()
+    prev = sensors.sample()
+    try:
+        for phase, dur in (("idle", args.idle), ("load", args.load), ("cool", args.cool)):
+            if phase == "load":
+                load = Load(dur)
+            elif load:
+                load.wait()
+                load = None
+            end = time.monotonic() + dur
+            while time.monotonic() < end:
+                time.sleep(SAMPLE_S)
+                now = time.monotonic()
+                s = sensors.sample()
+                power = None
+                if s["energy"] is not None and prev["energy"] is not None:
+                    de = s["energy"] - prev["energy"]
+                    if de < 0 and max_energy:
+                        de += max_energy
+                    power = de / 1e6 / (now - prev_t)
+                rows.append({
+                    "t": round(now - t0, 1), "phase": phase,
+                    "pkg_temp": s["temps"][0], "max_core_temp": max(s["temps"]),
+                    **{f"t_{slug(l).replace('-', '_')}": v for l, v in zip(sensors.labels, s["temps"])},
+                    "freq_avg_mhz": round(s["freq_avg"]), "fan_rpm": s["fan"],
+                    "power_w": None if power is None else round(power, 2),
+                    "core_throttle": s["core_thr"], "pkg_throttle": s["pkg_thr"],
+                })
+                prev, prev_t = s, now
+    finally:
+        if load:
+            load.stop()
+
+    with open(f"{out}/samples.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=rows[0].keys())
+        w.writeheader()
+        w.writerows(rows)
+
+    meta = {
+        "label": name,
+        "date": datetime.now().isoformat(timespec="minutes"),
+        **environment(),
+        "ambient_c": args.ambient,
+        **cond,
+        "durations_s": {"idle": args.idle, "load": args.load, "cool": args.cool},
+    }
+    write_summary(out, {**meta, **summarize(rows)}, args.json)
+
+
+def summarize(rows):
+    by = lambda p: [r for r in rows if r["phase"] == p]
+    idle, load, cool = by("idle"), by("load"), by("cool")
+    idle_tail = idle[-120:]
+    # Steady state: the second half of the load phase, once the boost window is long gone.
+    steady = load[len(load) // 2:]
+
+    def mean(rs, k):
+        vals = [r[k] for r in rs if r[k] is not None]
+        return round(statistics.mean(vals), 1) if vals else None
+
+    def seconds_to(threshold):
+        return next((round(r["t"] - cool[0]["t"] + 1) for r in cool if r["pkg_temp"] <= threshold), None)
+
+    return {
+        "idle_pkg_temp": mean(idle_tail, "pkg_temp"),
+        "idle_fan_rpm": mean(idle_tail, "fan_rpm"),
+        "load_pkg_temp_max": max(r["pkg_temp"] for r in load),
+        "load_core_temp_max": max(r["max_core_temp"] for r in load),
+        "steady_pkg_temp": mean(steady, "pkg_temp"),
+        "steady_freq_mhz": mean(steady, "freq_avg_mhz"),
+        "steady_power_w": mean(steady, "power_w"),
+        "steady_fan_rpm": mean(steady, "fan_rpm"),
+        "first_60s_freq_mhz": mean(load[:60], "freq_avg_mhz"),
+        "first_60s_power_w": mean(load[:60], "power_w"),
+        # Minutes 1-4 of load: past the short boost, usually before the firmware cuts the long-term limit.
+        "early_pkg_temp": mean(load[60:240], "pkg_temp"),
+        "early_freq_mhz": mean(load[60:240], "freq_avg_mhz"),
+        "early_power_w": mean(load[60:240], "power_w"),
+        "load_s_at_90c": sum(1 for r in load if r["pkg_temp"] >= 90),
+        "core_throttle_events": load[-1]["core_throttle"] - idle[-1]["core_throttle"],
+        "pkg_throttle_events": load[-1]["pkg_throttle"] - idle[-1]["pkg_throttle"],
+        "cool_to_60c_s": seconds_to(60),
+        "cool_to_50c_s": seconds_to(50),
+        "cool_end_pkg_temp": cool[-1]["pkg_temp"] if cool else None,
+    }
+
+
+def write_summary(out, summary, as_json=False):
+    with open(f"{out}/summary.json", "w") as f:
+        json.dump(summary, f, indent=2)
+        f.write("\n")
+    text = render([summary])
+    open(f"{out}/report.md", "w").write(text)
+    print(json.dumps({**summary, "dir": out}, indent=2) if as_json else text)
+
+
+METRICS = [
+    ("machine", "Machine", None),
+    ("cpu", "CPU", None),
+    ("cpus", "CPUs loaded", None),
+    ("os", "OS", None),
+    ("kernel", "Kernel", None),
+    ("load", "Load", None),
+    ("ambient_c", "Ambient temperature (°C)", None),
+    ("power_profile", "Power profile", None),
+    ("governor", "CPU governor", None),
+    ("epp", "Energy performance preference", None),
+    ("turbo", "Turbo enabled", None),
+    ("ac_online", "On AC", None),
+    ("battery_status", "Battery status", None),
+    ("uptime_min", "Uptime at start (min)", None),
+    ("load_1m", "Load average at start", None),
+    ("idle_pkg_temp", "Idle package temp (°C)", "low"),
+    ("idle_fan_rpm", "Idle fan (RPM)", "low"),
+    ("load_pkg_temp_max", "Load package temp max (°C)", "low"),
+    ("load_core_temp_max", "Load hottest core max (°C)", "low"),
+    ("steady_pkg_temp", "Steady-state package temp (°C)", "low"),
+    ("steady_freq_mhz", "Steady-state avg frequency (MHz)", "high"),
+    ("steady_power_w", "Steady-state package power (W)", "high"),
+    ("steady_fan_rpm", "Steady-state fan (RPM)", "low"),
+    ("first_60s_freq_mhz", "First 60 s avg frequency (MHz)", "high"),
+    ("first_60s_power_w", "First 60 s package power (W)", "high"),
+    ("early_pkg_temp", "Load min 1-4 package temp (°C)", "low"),
+    ("early_freq_mhz", "Load min 1-4 avg frequency (MHz)", "high"),
+    ("early_power_w", "Load min 1-4 package power (W)", "high"),
+    ("load_s_at_90c", "Load seconds at ≥ 90 °C", "low"),
+    ("core_throttle_events", "Core thermal throttle events", "low"),
+    ("pkg_throttle_events", "Package thermal throttle events", "low"),
+    ("cool_to_60c_s", "Cooldown to 60 °C (s)", "low"),
+    ("cool_to_50c_s", "Cooldown to 50 °C (s)", "low"),
+    ("cool_end_pkg_temp", "Package temp at end of cooldown (°C)", "low"),
+]
+
+
+def render(summaries):
+    pair = len(summaries) == 2
+    head = "| Metric | " + " | ".join(s["label"] for s in summaries) + (" | Δ | Better? |" if pair else " |")
+    sep = "|---" * (len(summaries) + 1 + (2 if pair else 0)) + "|"
+    lines = [f"# Thermal test: {' vs '.join(s['label'] for s in summaries)}", ""]
+    for s in summaries:
+        d = s["durations_s"]
+        lines.append(f"- **{s['label']}** — {s['date']}, phases idle/load/cool = {d['idle']}/{d['load']}/{d['cool']} s")
+    if pair and summaries[0].get("load") != summaries[1].get("load"):
+        lines.append("- **Not comparable:** the two runs used different loads.")
+    lines += ["", "Steady state = second half of the load phase.", "", head, sep]
+    for key, title, better in METRICS:
+        vals = [s.get(key) for s in summaries]
+        row = f"| {title} | " + " | ".join("—" if v is None else str(v) for v in vals)
+        if pair:
+            a, b = vals
+            if isinstance(a, (int, float)) and isinstance(b, (int, float)) and better:
+                d = round(b - a, 1)
+                ok = "=" if d == 0 else ("yes" if (d < 0) == (better == "low") else "no")
+                row += f" | {d:+} | {ok}"
+            else:
+                row += " | | "
+        lines.append(row + " |")
+    return "\n".join(lines) + "\n"
+
+
+def run_dir(args, name):
+    path = os.path.join(results_dir(args), name)
+    if not os.path.isfile(f"{path}/summary.json"):
+        sys.exit(f"no run '{name}' in {results_dir(args)}")
+    return path
+
+
+def resummarize(args):
+    out = run_dir(args, args.run)
+    old = json.load(open(f"{out}/summary.json"))
+    num = lambda v: None if v == "" else (float(v) if "." in v else int(v))
+    rows = [{k: (v if k == "phase" else num(v)) for k, v in r.items()} for r in csv.DictReader(open(f"{out}/samples.csv"))]
+    keep = ("label", "date", "ambient_c", "durations_s", *conditions())
+    meta = {k: old.get(k) for k in keep}
+    meta = {**{k: old.get(k, v) for k, v in environment().items()}, **meta}
+    if args.ambient is not None:
+        meta["ambient_c"] = args.ambient
+    write_summary(out, {**meta, **summarize(rows)}, args.json)
+
+
+def compare(args):
+    sums = [json.load(open(f"{run_dir(args, name)}/summary.json")) for name in (args.a, args.b)]
+    text = render(sums)
+    open(os.path.join(results_dir(args), f"compare-{args.a}-vs-{args.b}.md"), "w").write(text)
+    print(text)
+
+
+def runs(args):
+    root = results_dir(args)
+    found = sorted(d for d in os.listdir(root) if os.path.isfile(os.path.join(root, d, "summary.json"))) if os.path.isdir(root) else []
+    print(root)
+    for name in found:
+        print(f"  {name}")
+
+
+def main():
+    p = argparse.ArgumentParser(prog="tools/thermal-test", description=HELP,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--dir", help="where results live (default: $XDG_STATE_HOME/tess/thermal)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run", help="run a test; the directory is named <date>-<label>")
+    r.add_argument("label")
+    r.add_argument("--ambient", type=float, help="room temperature in °C")
+    r.add_argument("--idle", type=int, default=300)
+    r.add_argument("--load", type=int, default=900)
+    r.add_argument("--cool", type=int, default=300)
+    r.add_argument("--json", action="store_true", help="print the summary as JSON instead of a table")
+    m = sub.add_parser("summary", help="rebuild a run's summary and report from samples.csv")
+    m.add_argument("run")
+    m.add_argument("--ambient", type=float)
+    m.add_argument("--json", action="store_true")
+    c = sub.add_parser("compare", help="write a side-by-side table of two runs")
+    c.add_argument("a")
+    c.add_argument("b")
+    sub.add_parser("list", help="the runs stored for this machine and system")
+    args = p.parse_args()
+    {"run": run, "summary": resummarize, "compare": compare, "list": runs}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    main()

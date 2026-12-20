@@ -535,6 +535,12 @@ hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "auto-right", s
 bind(mainMod .. " + B", "Browser", hl.dsp.exec_cmd("librewolf"))
 ```
 
+## Tools
+
+`tools/` holds scripts that run from the clone and are never installed. `tools/thermal-test`
+measures how a machine cools under sustained CPU load and compares runs, for judging new thermal
+paste, a cleaned fan or another kernel by numbers ([docs/thermal-tests.md](docs/thermal-tests.md)).
+
 ## Credits
 
 tesserarch ships none of these programs: it installs them from Arch's repositories and the AUR,
