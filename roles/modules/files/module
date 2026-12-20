@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tesserarch"
+STATE = CONFIG / "modules.yml"
+AVAILABLE = CONFIG / "modules.json"
+SUMMARY = "Optional modules: parts of the desktop a machine adds or removes as a whole."
+DETAILS = """\
+    tess module list           every module, and whether this machine has it
+    tess module enable NAME    add it: records it, then runs its role through bootstrap.sh
+    tess module disable NAME   remove it: its packages, files and bindings go too
+
+The list of enabled modules is kept in ~/.config/tesserarch/modules.yml, outside the
+clone; every later ./bootstrap.sh keeps exactly those modules installed and the rest removed.
+"""
+
+
+def repo():
+    try:
+        path = Path((CONFIG / "repo").read_text().strip())
+    except OSError:
+        sys.exit("Unknown repository: run ./bootstrap.sh --tags modules from the clone once.")
+    if not (path / "bootstrap.sh").exists():
+        sys.exit(f"No bootstrap.sh in {path}: run ./bootstrap.sh --tags modules from the clone.")
+    return path
+
+
+def available():
+    try:
+        return json.loads(AVAILABLE.read_text())
+    except (OSError, ValueError):
+        sys.exit("Unknown modules: run ./bootstrap.sh --tags modules from the clone once.")
+
+
+def enabled():
+    try:
+        with open(STATE) as f:
+            return list((yaml.safe_load(f) or {}).get("modules") or [])
+    except OSError:
+        return []
+
+
+def save(names):
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    temporary = STATE.with_suffix(".tmp")
+    with open(temporary, "w") as f:
+        yaml.safe_dump({"modules": sorted(set(names))}, f, default_flow_style=False)
+    temporary.replace(STATE)
+
+
+def apply(name):
+    print(f"Running the {name} role; it may ask for your sudo password.", flush=True)
+    return subprocess.run([str(repo() / "bootstrap.sh"), "--tags", name]).returncode
+
+
+def known(name):
+    modules = available()
+    if name not in modules:
+        sys.exit(f"No module called {name}. Modules: {', '.join(sorted(modules))}")
+
+
+def list_modules(_args):
+    on = enabled()
+    modules = available()
+    if not modules:
+        print("No modules on offer.")
+        return
+    width = max(map(len, modules), default=6)
+    for name, description in sorted(modules.items()):
+        print(f"{'on ' if name in on else 'off'}  {name:<{width}}  {description}")
+
+
+def enable(args):
+    known(args.name)
+    save(enabled() + [args.name])
+    if apply(args.name) != 0:
+        sys.exit(f"The {args.name} role failed. It stays enabled: fix the cause and run tess module enable {args.name} again, or disable it.")
+    print(f"Module {args.name} enabled.")
+
+
+def disable(args):
+    known(args.name)
+    save([name for name in enabled() if name != args.name])
+    if apply(args.name) != 0:
+        sys.exit(f"The {args.name} role failed while removing it. Run tess module disable {args.name} again.")
+    print(f"Module {args.name} disabled.")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess module", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", metavar="VERB", required=True)
+    verbs.add_parser("list", help="every module and whether it is on").set_defaults(func=list_modules)
+    for verb, func in (("enable", enable), ("disable", disable)):
+        sub = verbs.add_parser(verb, help=f"{verb} a module")
+        sub.add_argument("name")
+        sub.set_defaults(func=func)
+    args = parser.parse_args(argv)
+    args.func(args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

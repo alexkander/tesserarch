@@ -223,6 +223,13 @@ hl.window_rule({
 local theme = loadfile(os.getenv("HOME") .. "/.config/hypr/theme.lua")
 if theme then theme() end
 
+local modules = io.popen('ls "$HOME"/.config/hypr/modules/*.lua 2>/dev/null')
+for path in modules:lines() do
+    local module = loadfile(path)
+    if module then module(bind, mainMod) end
+end
+modules:close()
+
 local layer = loadfile(os.getenv("HOME") .. "/.config/hypr/layer.lua")
 if layer then layer(bind, mainMod) end
 

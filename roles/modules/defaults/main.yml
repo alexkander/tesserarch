@@ -1,0 +1,6 @@
+---
+modules_available: {}
+modules_available_extra: {}
+modules_settings_dir: "{{ ansible_facts.env.XDG_CONFIG_HOME | default(ansible_facts.env.HOME ~ '/.config', true) }}/tesserarch"
+modules_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+modules_repo_dir: "{{ inventory_dir | default('', true) | dirname }}"

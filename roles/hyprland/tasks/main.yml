@@ -14,7 +14,7 @@
     path: "{{ hyprland_config_dir }}/{{ item }}"
     state: directory
     mode: "0755"
-  loop: [".", scripts]
+  loop: [".", scripts, modules]
   tags: [hyprland]
 
 - name: Write Hyprland's settings, the base's merged with the layer's and the machine's

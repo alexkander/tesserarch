@@ -1,0 +1,38 @@
+---
+- name: Create the directories of tess and of this machine's settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ modules_tess_dir }}"
+    - "{{ modules_settings_dir }}"
+  tags: [modules]
+
+- name: Install tess module
+  ansible.builtin.copy:
+    src: module
+    dest: "{{ modules_tess_dir }}/module"
+    mode: "0755"
+  tags: [modules]
+
+- name: Record where this repository is, for tess module
+  ansible.builtin.copy:
+    dest: "{{ modules_settings_dir }}/repo"
+    content: "{{ modules_repo_dir }}\n"
+    mode: "0644"
+  when: modules_repo_dir | length > 0
+  tags: [modules]
+
+- name: List the modules on offer, for tess module
+  ansible.builtin.copy:
+    dest: "{{ modules_settings_dir }}/modules.json"
+    content: "{{ modules_available | combine(modules_available_extra) | to_nice_json }}\n"
+    mode: "0644"
+  tags: [modules]
+
+- name: Say which enabled modules are not on offer
+  ansible.builtin.debug:
+    msg: "Not on offer, so left alone: {{ modules | default([]) | difference(modules_available | combine(modules_available_extra)) | join(', ') }}"
+  when: modules | default([]) | difference(modules_available | combine(modules_available_extra)) | length > 0
+  tags: [modules]

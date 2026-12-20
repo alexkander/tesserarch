@@ -38,3 +38,4 @@ layer pins a version, and a major version tells it the release needs something f
 - GNOME Keyring, opened by the login password.
 - git set for a linear history, `tess git` for the machine's identity and `tess ssh-key` for one key per destination.
 - `recent_files_remember: false` turns off the recent-files history of GTK apps and LibreOffice.
+- Optional modules: `tess module` adds or removes one, and each machine keeps its own choice.

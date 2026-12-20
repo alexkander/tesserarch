@@ -1,0 +1,27 @@
+# Modules
+
+A module is a piece of the desktop a machine has only after asking for it, and drops whole:
+packages, files, services and bindings. Everything else is in every machine.
+
+- **Its own role, run in every run.** The role is in `playbooks/site.yml` like any other, and its
+  `tasks/main.yml` only chooses: `install.yml` when its name is in `modules`, `remove.yml` when it
+  is not.
+
+  ```yaml
+  - name: Install or remove the tmux module
+    ansible.builtin.include_tasks: "{{ 'install' if 'tmux' in modules | default([]) else 'remove' }}.yml"
+    tags: [tmux]
+  ```
+
+- **Removing undoes installing.** `remove.yml` takes away what `install.yml` put: its packages
+  (`--recursive`, so their own dependencies go too), its files, units and bindings. What the user
+  made with it (data, a device ID, a list kept on the machine) stays for next time unless keeping it
+  would break something, and the README says which. A removal that would lose something refuses and
+  says why.
+- **On offer by name.** The module adds its name and a one-line description to `modules_available`
+  in `roles/modules/defaults/main.yml`; `tess module list` shows them. A layer offers its own in
+  `modules_available_extra`.
+- **Its bindings go in their own file**, `~/.config/hypr/modules/<name>.lua`, which `hyprland.lua`
+  loads with `bind` and `mainMod` as arguments, and which `remove.yml` deletes.
+- **Off unless asked for.** A layer lists its modules in `modules`; a machine's
+  `~/.config/tesserarch/modules.yml`, written by `tess module enable` and `disable`, wins over it.

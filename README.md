@@ -138,6 +138,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | System keyring | [GNOME Keyring](https://gitlab.gnome.org/GNOME/gnome-keyring) and [libsecret](https://gitlab.gnome.org/GNOME/libsecret) | `keyring` | opened by PAM at the login screen and on a text console; VS Code, where installed, is pointed at it |
 | Git and SSH | [git](https://git-scm.com), [OpenSSH](https://www.openssh.com), `tess git`, `tess ssh-key` | `git` | the identity and the keys are each machine's, never in a repository |
 | Recent files | gsettings' `org.gnome.desktop.privacy` and a LibreOffice registry file | `recent_files` | `true` gives the lists back their defaults and removes the LibreOffice file |
+| Optional modules | `tess module` | `modules` | the machine's choice in `~/.config/tesserarch/modules.yml`; a module's bindings in `~/.config/hypr/modules/` |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -205,6 +206,21 @@ tess ssh-key show github
 and `known_hosts` stay yours, so the first connection to a host asks to trust it. The key has no
 passphrase unless `--passphrase` is given.
 
+## Optional modules
+
+Some parts of the desktop are modules: a machine has them only after asking for them, and drops
+them whole, packages, files and bindings included.
+
+```bash
+tess module list                # every module on offer, on or off on this machine
+tess module enable NAME         # add it: runs its role through bootstrap.sh (asks for sudo)
+tess module disable NAME        # remove it the same way
+```
+
+The machine's choice lives in `~/.config/tesserarch/modules.yml`, outside the clone, and
+`bootstrap.sh` passes it to every run: each run keeps exactly those modules installed and removes
+the others. Without the file, a layer's `modules` decides. None is on offer yet.
+
 ## Future features
 
 Planned, not built yet:
@@ -268,6 +284,8 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `bar_settings_extra` | the bar's settings merged over the base's `bar_settings`, as `{sysmon_gauges: false}` to hide the system monitor's gauges |
 | `git_settings_extra` | git settings merged over the base's `git_settings`, as `{core.editor: vim}` |
 | `recent_files_remember` | `false` turns off the recent-files lists of GTK apps and LibreOffice and removes the recorded history |
+| `modules` | the optional modules a new machine has, as `[tmux]`; a machine's own `~/.config/tesserarch/modules.yml` wins |
+| `modules_available_extra` | modules the layer offers, by name with a one-line description |
 | `greeter_autologin` | `true` logs the user into the desktop at boot, without the login screen |
 | `hyprland_settings_extra` | Hyprland settings merged over the base's `hyprland_settings`, as `{general: {gaps_out: 6}, input: {kb_layout: es}}`: only the keys named change |
 | `hyprland_bindings_extra` | keys for the base's bindings, by their description, as `{Close window: SUPER + Q}`; an empty string removes the binding |

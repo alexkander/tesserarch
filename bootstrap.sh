@@ -20,8 +20,10 @@ if sudo -n -l 2>/dev/null | grep -qE 'NOPASSWD:[[:space:]]*ALL[[:space:]]*$'; th
 fi
 
 machine_vars="${XDG_CONFIG_HOME:-$HOME/.config}/tesserarch/vars.yml"
+machine_modules="${XDG_CONFIG_HOME:-$HOME/.config}/tesserarch/modules.yml"
 machine_args=()
 [[ ! -f $machine_vars ]] || machine_args+=(--extra-vars "@$machine_vars")
+[[ ! -f $machine_modules ]] || machine_args+=(--extra-vars "@$machine_modules")
 
 cd -- "$repo_dir"
 # The collection is installed from this clone, so a run always applies what the clone holds.
