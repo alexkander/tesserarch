@@ -16,6 +16,15 @@
     mode: "0755"
   tags: [bar]
 
+- name: Write the bar's settings, the layer's merged over the base's
+  ansible.builtin.template:
+    src: Settings.qml.j2
+    dest: "{{ bar_config_dir }}/Settings.qml"
+    mode: "0644"
+  vars:
+    bar_settings_wanted: "{{ bar_settings | combine(bar_settings_extra, recursive=True) }}"
+  tags: [bar]
+
 - name: Copy the bar
   ansible.builtin.copy:
     src: quickshell/

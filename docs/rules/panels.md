@@ -19,6 +19,12 @@ loads the backend for the compositor it runs in (`CompositorHyprland.qml` today)
 same properties and functions whatever that is. What a panel needs and the wrapper lacks is added
 to the wrapper and to every backend, never around them.
 
+## Settings
+
+What a person may want gone from the bar gets a key in `bar_settings` (`roles/bar/defaults/main.yml`),
+which the `bar` role writes to `Settings.qml`; the bar reads it as `settings.<key>`, and a layer
+changes it through `bar_settings_extra`.
+
 ## Colours and fonts
 
 Colours come from `Theme.qml`, which the `theme` role writes from the palette; a panel never

@@ -1,3 +1,6 @@
 ---
 bar_pacman: [quickshell, otf-font-awesome, libnotify]
 bar_config_dir: "{{ ansible_facts.env.HOME }}/.config/quickshell"
+bar_settings:
+  sysmon_gauges: true
+bar_settings_extra: {}

@@ -1,0 +1,7 @@
+import QtQuick
+
+QtObject {
+{% for key, value in bar_settings_wanted.items() %}
+  readonly property var {{ key }}: {{ value | to_json }}
+{% endfor %}
+}

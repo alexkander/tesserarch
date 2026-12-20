@@ -11,6 +11,10 @@ ShellRoot {
     id: theme
   }
 
+  Settings {
+    id: settings
+  }
+
   Compositor {
     id: compositor
   }
@@ -226,6 +230,7 @@ ShellRoot {
 
           Row {
             anchors.verticalCenter: parent.verticalCenter
+            visible: settings.sysmon_gauges
             spacing: 10
 
             Repeater {
