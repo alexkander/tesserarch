@@ -79,6 +79,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Compose key (module `compose_key`) | `Shift + Caps Lock`, as in Omarchy, then a sequence: `' e` gives `é`, `~ n` gives `ñ`, `m s` gives 😄 (Omarchy's emoji, in `~/.XCompose`). Fcitx5 reads the sequences for Wayland apps; Caps Lock alone stays Caps Lock | `Shift + Caps Lock` |
 | Tailnet and VPN (modules `tailnet` and `vpn`) | the bar's shield, shown once the tailnet is joined or a VPN profile is registered, followed by the connected VPN's name and `tailnet` while each is connected; its panel: the tailnet on or off, and the registered OpenVPN profiles, AWS Client VPN's SAML ones included (see below) | `SUPER + SHIFT + V` opens it on the VPN profiles, `SUPER + SHIFT + T` on the tailnet; arrows or `j`/`k` move, `Enter` switches |
 | NAS shares (module `nfs`) | `tess nfs add`, `list` and `remove`: NFS shares mounted on first access, released after ten idle minutes or when their server goes away, and pinned in the file manager's sidebar (see below) | — |
+| Synced folders (module `sync`) | the bar's arrows, shown once a folder or device is added, turning while something transfers and red on an error; its panel lists the folders and devices (see below) | `SUPER + CTRL + ALT + Y`; arrows or `j`/`k` move, `Enter` opens the folder |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -158,6 +159,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Tailnet | [Tailscale](https://tailscale.com), `tess tailnet`; `tailscale-routes` on every network change; the panel, [Quickshell](https://quickshell.org) | `tailnet`, a module; `bar` | the subnet routes go off behind the routers in `tailnet_home_gateway_macs` |
 | VPN | `tess vpn`; [NetworkManager](https://networkmanager.dev)'s OpenVPN plugin; for SAML profiles, the OpenVPN of [AWS Client VPN](https://aws.amazon.com/vpn/client-vpn-download/), pinned by version and checksum, as a system unit the user may start; `vpn-home-dns` on every network change; [systemd-resolved](https://systemd.io) | `vpn`, a module; `bar` | names resolve through systemd-resolved; the home domains in `vpn_home_dns_domains` stay on the home network's DNS even under a full-tunnel VPN |
 | NAS shares | [nfs-utils](https://linux-nfs.org), systemd automounts in `/etc/fstab`, `tess nfs`; `nfs-mounts-release` on every network change | `nfs`, a module | the shares are this machine's, in `/etc/nfs-mounts/shares.json`; disabling the module waits until none is left |
+| Synced folders | [Syncthing](https://syncthing.net) as a user service, `tess sync`; the panel, [Quickshell](https://quickshell.org) | `sync`, a module; `bar` | the device ID is generated once and kept; anonymous usage reporting declined |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -370,6 +372,30 @@ script detaches the shares of a server that stops
 answering. Mount points live under `/mnt`, one directory per server; mount each export once and
 reach deeper directories through it, since two mounts of one export break hardlinks between them.
 
+## Synced folders
+
+The `sync` module (`tess module enable sync`) installs Syncthing, gives this machine a device ID the first time, starts it
+at every login and installs `tess sync`. The peers and folders are the machine's, added by hand:
+
+```bash
+tess sync id
+tess sync peer add nas <nas's device ID> tcp://192.168.1.10:22000 dynamic
+tess sync add <folder ID> ~/Sync nas
+tess sync list
+tess sync send <folder ID>
+tess sync status           # the same, with the transfers in progress, as JSON
+```
+
+A peer only talks to devices it lists, so give it this machine's ID (`tess sync id`, also printed by
+the role). The folder ID must be the peer's; the path is local. A folder added at an empty or
+missing path starts receive-only, so the peer's copy arrives before an old index can send
+deletions back; once `tess sync list` shows it up to date, `tess sync send` makes it two-way.
+`add` pins the folder in the file manager's sidebar and `remove` unpins it, leaving its files. The
+device ID lives in `~/.local/state/syncthing` and changes on a clean install unless that directory
+is restored, which `tess backup` carries. The panel, `SUPER + CTRL + ALT + Y` or the bar's arrows,
+shows the folders and devices; `Enter` opens the selected folder. The GUI is at
+<http://127.0.0.1:8384>.
+
 ## Optional modules
 
 Some parts of the desktop are modules: a machine has them only after asking for them, and drops
@@ -398,6 +424,7 @@ on that machine, so a program or a configuration put there by other means stays.
 | `opentofu` | OpenTofu |
 | `python` | uv and Poetry |
 | `rclone` | rclone, to copy and sync files with cloud storage and remote machines |
+| `sync` | Syncthing, `tess sync`, and the bar's arrows and panel |
 | `tailnet` | Tailscale, `tess tailnet`, the subnet routes per network, and the bar's shield and panel |
 | `vpn` | the NetworkManager OpenVPN plugin, `tess vpn`, AWS Client VPN's SAML tunnels and the home DNS keeper; the bar's shield and panel |
 | `tmux` | tmux with Omarchy's keys and theme, sessions that survive a reboot, `tess tmux` and its binding |
@@ -505,6 +532,7 @@ weather panel names it.
 | git | GPL-2.0-only |
 | age | BSD-3-Clause |
 | PyYAML | MIT |
+| Syncthing | MPL-2.0 |
 | nfs-utils | GPL-2.0-or-later |
 | NetworkManager-openvpn, AWS Client VPN's OpenVPN | GPL-2.0-or-later, GPL-2.0 |
 | Fcitx5 | LGPL-2.1-or-later |

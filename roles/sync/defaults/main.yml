@@ -1,0 +1,6 @@
+---
+sync_pacman: [syncthing]
+sync_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+sync_home: "{{ ansible_facts.env.HOME }}/.local/state/syncthing"
+sync_marker: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules/sync"
+sync_bindings: "{{ ansible_facts.env.HOME }}/.config/hypr/modules/sync.lua"

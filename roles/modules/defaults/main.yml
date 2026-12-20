@@ -10,6 +10,7 @@ modules_available:
   opentofu: "OpenTofu, to describe infrastructure as code"
   python: "uv and Poetry, to manage Python projects and their environments"
   rclone: "rclone, to copy and sync files with cloud storage and remote machines"
+  sync: "Syncthing with its device ID kept, tess sync and the synced folders panel"
   tailnet: "Tailscale, its subnet routes off on the home network, tess tailnet and the tunnels panel"
   tmux: "tmux with Omarchy's keys, sessions that survive a reboot, and tess tmux"
   vpn: "OpenVPN profiles by name through NetworkManager, AWS Client VPN's SAML ones too; tess vpn and the tunnels panel"

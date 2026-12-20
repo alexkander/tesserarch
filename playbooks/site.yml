@@ -95,6 +95,8 @@
       tags: [vpn]
     - role: alexkander.tesserarch.nfs
       tags: [nfs]
+    - role: alexkander.tesserarch.sync
+      tags: [sync]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

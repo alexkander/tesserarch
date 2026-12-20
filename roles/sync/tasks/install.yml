@@ -1,0 +1,88 @@
+---
+- name: Create the directory of the modules installed here
+  ansible.builtin.file:
+    path: "{{ sync_marker | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Mark the sync module as installed here
+  ansible.builtin.copy:
+    dest: "{{ sync_marker }}"
+    content: ""
+    force: false
+    mode: "0644"
+
+- name: Install Syncthing, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [sync]
+  vars:
+    packages_pacman_wanted: "{{ sync_pacman }}"
+
+# Only without a configuration, so the device ID never changes; it also keeps Syncthing from creating ~/Sync.
+- name: Generate the device key and configuration
+  ansible.builtin.command: syncthing generate --no-port-probing
+  args:
+    creates: "{{ sync_home }}/config.xml"
+
+- name: Start Syncthing at every login
+  ansible.builtin.systemd_service:
+    name: syncthing.service
+    scope: user
+    enabled: true
+    state: started
+
+- name: Wait for the Syncthing API
+  ansible.builtin.command: syncthing cli show system
+  register: sync_api
+  until: sync_api.rc == 0
+  retries: 30
+  delay: 1
+  changed_when: false
+
+- name: Read whether anonymous usage reporting was answered
+  ansible.builtin.command: syncthing cli config options uraccepted get
+  register: sync_uraccepted
+  changed_when: false
+
+# 0 means never asked, which makes the GUI ask; -1 declines.
+- name: Decline anonymous usage reporting
+  ansible.builtin.command: syncthing cli config options uraccepted set -- -1
+  when: sync_uraccepted.stdout | trim == "0"
+  changed_when: true
+
+- name: Create the tess command directory
+  ansible.builtin.file:
+    path: "{{ sync_tess_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Install tess sync
+  ansible.builtin.copy:
+    src: sync
+    dest: "{{ sync_tess_dir }}/sync"
+    mode: "0755"
+
+- name: Read this device's ID
+  ansible.builtin.command: syncthing device-id
+  register: sync_device_id
+  changed_when: false
+
+- name: Report this device's ID
+  ansible.builtin.debug:
+    msg: "This device's Syncthing ID is {{ sync_device_id.stdout | trim }}; a peer must list it to share with it."
+
+- name: Create the directory of the modules' bindings
+  ansible.builtin.file:
+    path: "{{ sync_bindings | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Add the synced folders panel's binding
+  ansible.builtin.copy:
+    src: sync.lua
+    dest: "{{ sync_bindings }}"
+    mode: "0644"
+  notify: Reload the compositor

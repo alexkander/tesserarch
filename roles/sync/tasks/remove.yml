@@ -1,0 +1,38 @@
+---
+- name: Remove the synced folders panel's binding
+  ansible.builtin.file:
+    path: "{{ sync_bindings }}"
+    state: absent
+  notify: Reload the compositor
+
+- name: Remove tess sync
+  ansible.builtin.file:
+    path: "{{ sync_tess_dir }}/sync"
+    state: absent
+
+- name: Check whether Syncthing is installed
+  ansible.builtin.command: pacman -Q syncthing
+  register: sync_present
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Stop Syncthing
+  ansible.builtin.systemd_service:
+    name: syncthing.service
+    scope: user
+    enabled: false
+    state: stopped
+  when: sync_present.rc == 0
+
+# The configuration and device key in sync_home stay, so enabling the module again keeps the device ID and its folders.
+- name: Remove Syncthing
+  community.general.pacman:
+    name: "{{ sync_pacman }}"
+    state: absent
+  become: true
+
+- name: Unmark the sync module
+  ansible.builtin.file:
+    path: "{{ sync_marker }}"
+    state: absent

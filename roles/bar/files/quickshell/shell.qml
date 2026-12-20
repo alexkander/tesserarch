@@ -111,6 +111,13 @@ ShellRoot {
     compositor: compositor
   }
 
+  Sync {
+    id: sync
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
+    compositor: compositor
+  }
+
   Tunnels {
     id: tunnels
     theme: theme
@@ -263,6 +270,32 @@ ShellRoot {
             verticalCenter: parent.verticalCenter
           }
           spacing: 14
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: sync.present
+            color: sync.failing || sync.failure ? theme.red : sync.busy ? theme.accent : theme.foreground
+            opacity: sync.busy || sync.failing ? 1 : 0.6
+            font.family: "Font Awesome 7 Free"
+            font.weight: Font.Black
+            font.pixelSize: 12
+            text: "\uf021"
+
+            RotationAnimation on rotation {
+              running: sync.busy
+              from: 0
+              to: 360
+              duration: 1600
+              loops: Animation.Infinite
+            }
+
+            MouseArea {
+              cursorShape: Qt.PointingHandCursor
+              anchors.fill: parent
+              anchors.margins: -4
+              onClicked: sync.toggle()
+            }
+          }
 
           Item {
             id: shield

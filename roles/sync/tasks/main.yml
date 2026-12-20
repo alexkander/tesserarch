@@ -1,0 +1,22 @@
+---
+- name: Look for the sync module on this machine
+  ansible.builtin.stat:
+    path: "{{ sync_marker }}"
+  register: sync_installed
+  tags: [sync]
+
+- name: Install the sync module
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags: [sync]
+  when: "'sync' in modules | default([])"
+  tags: [sync]
+
+- name: Remove the sync module
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [sync]
+  when: "'sync' not in modules | default([]) and sync_installed.stat.exists"
+  tags: [sync]

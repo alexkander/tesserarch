@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+BOOKMARKS = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "gtk-3.0" / "bookmarks"
+SETTLE_SECONDS = 15
+PREVIEW = 5
+# A peer sends its index in batches, so the folder looks up to date before the last one arrives.
+CONNECTED_SECONDS = 60
+DEVICE_ID = re.compile(r"^[A-Z2-7]{7}(-[A-Z2-7]{7}){7}$")
+SUMMARY = "Keep folders in sync with other devices through Syncthing."
+DETAILS = """\
+    tess sync id                                   this device's ID, which a peer must list
+    tess sync list                                 the peers and folders, and how each is doing
+    tess sync status                               the same with the transfers in progress, as JSON
+    tess sync peer add <name> <device-id> [address...]
+                                                   know a device; addresses default to dynamic
+    tess sync peer remove <name>                   forget a device
+    tess sync add <folder-id> <path> <peer>[,<peer>...]
+                                                   sync a folder the peers share under that ID,
+                                                   and pin it in the file manager's sidebar
+    tess sync send <folder-id>                     let local changes travel, once it is in sync
+                                                   and its peers have been connected a minute
+    tess sync remove <folder-id>                   stop syncing it; the local files stay
+
+A folder added at an empty or missing path starts receive-only, so the peer's
+copy arrives before anything travels back: an old index could otherwise send
+deletions. When tess sync list shows it up to date, run tess sync send.
+
+Deletions travel both ways once a folder sends. The folder ID must match the
+peer's; the path is local. The GUI is http://127.0.0.1:8384.
+"""
+
+
+class Failure(Exception):
+    pass
+
+
+def syncthing_cli(*args):
+    done = subprocess.run(["syncthing", "cli", *args], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Failure(done.stderr.strip() or "Syncthing is not running; start it with: systemctl --user start syncthing")
+    return done.stdout.strip()
+
+
+class Api:
+    def __init__(self):
+        self.key = syncthing_cli("config", "gui", "apikey", "get")
+        address = syncthing_cli("config", "gui", "raw-address", "get") or "127.0.0.1:8384"
+        self.base = f"http://{address}"
+
+    def call(self, method, path, body=None, **query):
+        url = self.base + path + ("?" + urllib.parse.urlencode(query) if query else "")
+        data = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(url, data=data, method=method,
+                                         headers={"X-API-Key": self.key, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                payload = response.read()
+        except urllib.error.HTTPError as error:
+            raise Failure(f"Syncthing refused {method} {path}: {error.read().decode(errors='replace').strip()}")
+        except urllib.error.URLError as error:
+            raise Failure(f"Syncthing is not reachable at {self.base}: {error.reason}")
+        return json.loads(payload) if payload.strip() else None
+
+    def devices(self):
+        return self.call("GET", "/rest/config/devices")
+
+    def folders(self):
+        return self.call("GET", "/rest/config/folders")
+
+    def my_id(self):
+        return self.call("GET", "/rest/system/status")["myID"]
+
+
+def peer_named(api, name):
+    for device in api.devices():
+        if device["name"] == name and device["deviceID"] != api.my_id():
+            return device
+    raise Failure(f"no peer named {name}; add it with: tess sync peer add {name} <device-id>")
+
+
+def folder_with(api, folder_id):
+    for folder in api.folders():
+        if folder["id"] == folder_id:
+            return folder
+    raise Failure(f"no folder {folder_id}; see tess sync list")
+
+
+def unpin(path):
+    if BOOKMARKS.exists():
+        lines = BOOKMARKS.read_text().splitlines(keepends=True)
+        BOOKMARKS.write_text("".join(line for line in lines if line.split()[:1] != [Path(path).as_uri()]))
+
+
+def pin(path):
+    unpin(path)
+    BOOKMARKS.parent.mkdir(parents=True, exist_ok=True)
+    with BOOKMARKS.open("a") as bookmarks:
+        bookmarks.write(f"{Path(path).as_uri()} {Path(path).name}\n")
+
+
+def show_id(api):
+    print(api.my_id())
+
+
+def peer_add(api, name, device_id, addresses):
+    device_id = device_id.upper()
+    if not DEVICE_ID.match(device_id):
+        raise Failure(f"{device_id!r} is not a device ID, such as ABCDEFG-HIJKLMN-... in eight groups of seven")
+    if device_id == api.my_id():
+        raise Failure("that is this device's own ID")
+    for device in api.devices():
+        if device["name"] == name and device["deviceID"] != device_id:
+            raise Failure(f"{name} is already {device['deviceID']}; remove it first")
+        if device["deviceID"] == device_id:
+            raise Failure(f"that device is already known as {device['name'] or 'an unnamed peer'}")
+    api.call("POST", "/rest/config/devices",
+             {"deviceID": device_id, "name": name, "addresses": addresses or ["dynamic"]})
+    print(f"{name} added; it must list this device too: {api.my_id()}")
+
+
+def peer_remove(api, name):
+    device = peer_named(api, name)
+    api.call("DELETE", f"/rest/config/devices/{device['deviceID']}")
+    print(f"{name} forgotten; the folders it shared stay here")
+
+
+def add(api, folder_id, path, peers, label):
+    path = os.path.abspath(os.path.expanduser(path))
+    if any(folder["id"] == folder_id for folder in api.folders()):
+        raise Failure(f"{folder_id} is already synced; see tess sync list")
+    if any(folder["path"].rstrip("/") == path for folder in api.folders()):
+        raise Failure(f"{path} is already a synced folder")
+    devices = [peer_named(api, name) for name in peers.split(",") if name]
+    if not devices:
+        raise Failure("name at least one peer")
+    empty = not os.path.isdir(path) or not any(os.scandir(path))
+    os.makedirs(path, exist_ok=True)
+    api.call("POST", "/rest/config/folders", {
+        "id": folder_id,
+        "label": label or os.path.basename(path),
+        "path": path,
+        "type": "receiveonly" if empty else "sendreceive",
+        "devices": [{"deviceID": device["deviceID"]} for device in devices],
+    })
+    pin(path)
+    if empty:
+        print(f"{path} receives {folder_id} from {peers}; once tess sync list shows it up to date, "
+              f"run: tess sync send {folder_id}")
+    else:
+        print(f"{path} syncs {folder_id} with {peers} both ways")
+
+
+def send(api, folder_id, force):
+    folder = folder_with(api, folder_id)
+    if folder["type"] == "sendreceive":
+        print(f"{folder_id} already sends and receives")
+        return
+    if not force:
+        settled(api, folder)
+    api.call("PATCH", f"/rest/config/folders/{folder_id}", {"type": "sendreceive"})
+    print(f"{folder_id} now sends and receives")
+
+
+def received(api, folder_id):
+    status = api.call("GET", "/rest/db/status", folder=folder_id)
+    completion = api.call("GET", "/rest/db/completion", folder=folder_id)["completion"]
+    if status.get("state") != "idle" or status.get("needTotalItems", 0) or completion < 100:
+        raise Failure(f"{folder_id} is still {status.get('state')} with {status.get('needTotalItems', 0)} items "
+                      "to receive; wait, or add --force")
+    return status["globalFiles"], status["globalBytes"], status["globalDeleted"]
+
+
+def settled(api, folder):
+    me = api.my_id()
+    connections = api.call("GET", "/rest/system/connections")["connections"]
+    names = {device["deviceID"]: device["name"] for device in api.devices()}
+    now = time.time()
+    for device in folder["devices"]:
+        if device["deviceID"] == me:
+            continue
+        connection = connections.get(device["deviceID"], {})
+        name = names.get(device["deviceID"]) or device["deviceID"][:7]
+        if not connection.get("connected"):
+            raise Failure(f"{name} is not connected, so its copy may not have arrived; wait, or add --force")
+        started = connection.get("startedAt", "")
+        since = datetime.fromisoformat(re.sub(r"\.\d+", "", started)).timestamp() if started else now
+        if now - since < CONNECTED_SECONDS:
+            raise Failure(f"{name} connected less than a minute ago and may still be sending; try again shortly")
+    before = received(api, folder["id"])
+    print(f"Checking that {folder['id']} stays up to date for {SETTLE_SECONDS} seconds...", flush=True)
+    time.sleep(SETTLE_SECONDS)
+    if received(api, folder["id"]) != before:
+        raise Failure(f"{folder['id']} is still changing; try again when it settles")
+
+
+def remove(api, folder_id):
+    folder = folder_with(api, folder_id)
+    api.call("DELETE", f"/rest/config/folders/{folder_id}")
+    unpin(folder["path"].rstrip("/"))
+    print(f"{folder_id} no longer syncs; {folder['path']} keeps its files")
+
+
+def show(api):
+    me = api.my_id()
+    names = {device["deviceID"]: device["name"] for device in api.devices()}
+    connections = api.call("GET", "/rest/system/connections")["connections"]
+    peers = [device for device in api.devices() if device["deviceID"] != me]
+    print(f"This device  {me}")
+    if not peers:
+        print("No peers. Add one with: tess sync peer add <name> <device-id>")
+    for device in peers:
+        state = "connected" if connections.get(device["deviceID"], {}).get("connected") else "not connected"
+        print(f"Peer  {device['name']:<12} {state:<14} {device['deviceID']}")
+    folders = api.folders()
+    if not folders:
+        print("No folders. Add one with: tess sync add <folder-id> <path> <peer>")
+    for folder in folders:
+        status = api.call("GET", "/rest/db/status", folder=folder["id"])
+        need = status.get("needTotalItems", 0)
+        state = "up to date" if status.get("state") == "idle" and not need else f"{status.get('state')}, {need} to receive"
+        mode = {"sendreceive": "both ways", "receiveonly": "receive-only", "sendonly": "send-only"}.get(folder["type"], folder["type"])
+        shared = ",".join(names.get(device["deviceID"], device["deviceID"][:7]) for device in folder["devices"]
+                          if device["deviceID"] != me)
+        print(f"Folder  {folder['id']}  {folder['path']}  {mode}  with {shared or 'nobody'}  {state}")
+
+
+def status(api):
+    me = api.my_id()
+    devices = api.devices()
+    names = {device["deviceID"]: device["name"] for device in devices}
+    connections = api.call("GET", "/rest/system/connections")["connections"]
+    peers = []
+    for device in devices:
+        if device["deviceID"] == me:
+            continue
+        link = connections.get(device["deviceID"], {})
+        peers.append({"name": device["name"], "id": device["deviceID"], "connected": bool(link.get("connected")),
+                      "paused": bool(link.get("paused")), "address": link.get("address", ""),
+                      "inBytes": link.get("inBytesTotal", 0), "outBytes": link.get("outBytesTotal", 0)})
+    folders = []
+    for folder in api.folders():
+        state = api.call("GET", "/rest/db/status", folder=folder["id"])
+        need = api.call("GET", "/rest/db/need", folder=folder["id"], perpage=PREVIEW)
+        sending = []
+        for device in folder["devices"]:
+            if device["deviceID"] == me:
+                continue
+            remote = api.call("GET", "/rest/db/completion", folder=folder["id"], device=device["deviceID"])
+            files = []
+            if remote.get("needItems") and connections.get(device["deviceID"], {}).get("connected"):
+                files = [item["name"] for item in api.call("GET", "/rest/db/remoteneed", folder=folder["id"],
+                                                             device=device["deviceID"], perpage=PREVIEW)["files"]]
+            sending.append({"peer": names.get(device["deviceID"], device["deviceID"][:7]),
+                            "completion": remote.get("completion", 0), "needBytes": remote.get("needBytes", 0),
+                            "needItems": remote.get("needItems", 0), "files": files})
+        folders.append({"id": folder["id"], "label": folder.get("label") or folder["id"], "path": folder["path"],
+                        "mode": folder["type"], "paused": folder.get("paused", False),
+                        "state": state.get("state", ""), "error": state.get("error", "") or state.get("invalid", ""),
+                        "pullErrors": state.get("pullErrors", 0), "globalBytes": state.get("globalBytes", 0),
+                        "needBytes": state.get("needBytes", 0), "needItems": state.get("needTotalItems", 0),
+                        "receiving": [item["name"] for item in need.get("progress", [])],
+                        "queued": [item["name"] for item in need.get("queued", []) + need.get("rest", [])],
+                        "sending": sending})
+    print(json.dumps({"id": me, "peers": peers, "folders": folders}))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess sync", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", required=True, metavar="VERB")
+    verbs.add_parser("id", help="this device's ID")
+    verbs.add_parser("list", help="the peers and folders")
+    verbs.add_parser("status", help="the peers, folders and transfers as JSON, for the panel")
+    peer = verbs.add_parser("peer", help="add or remove a peer").add_subparsers(dest="action", required=True)
+    peer_add_parser = peer.add_parser("add")
+    peer_add_parser.add_argument("name")
+    peer_add_parser.add_argument("device_id", metavar="device-id")
+    peer_add_parser.add_argument("addresses", nargs="*", metavar="address")
+    peer.add_parser("remove").add_argument("name")
+    add_parser = verbs.add_parser("add", help="sync a folder with peers")
+    add_parser.add_argument("folder_id", metavar="folder-id")
+    add_parser.add_argument("path")
+    add_parser.add_argument("peers", metavar="peer[,peer...]")
+    add_parser.add_argument("--label")
+    send_parser = verbs.add_parser("send", help="let a receive-only folder send too")
+    send_parser.add_argument("folder_id", metavar="folder-id")
+    send_parser.add_argument("--force", action="store_true")
+    verbs.add_parser("remove", help="stop syncing a folder").add_argument("folder_id", metavar="folder-id")
+    args = parser.parse_args(argv)
+    try:
+        api = Api()
+        if args.verb == "id":
+            show_id(api)
+        elif args.verb == "peer" and args.action == "add":
+            peer_add(api, args.name, args.device_id, args.addresses)
+        elif args.verb == "peer":
+            peer_remove(api, args.name)
+        elif args.verb == "add":
+            add(api, args.folder_id, args.path, args.peers, args.label)
+        elif args.verb == "send":
+            send(api, args.folder_id, args.force)
+        elif args.verb == "remove":
+            remove(api, args.folder_id)
+        elif args.verb == "status":
+            status(api)
+        else:
+            show(api)
+    except Failure as failure:
+        print(f"tess sync: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
