@@ -1,0 +1,47 @@
+---
+- name: Create the directory of the modules installed here
+  ansible.builtin.file:
+    path: "{{ weather_marker | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Mark the weather module as installed here
+  ansible.builtin.copy:
+    dest: "{{ weather_marker }}"
+    content: ""
+    force: false
+    mode: "0644"
+
+- name: Create the directories of tess weather and of this machine's settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ weather_tess_dir }}", "{{ weather_settings_dir }}"]
+
+- name: Install tess weather
+  ansible.builtin.copy:
+    src: weather
+    dest: "{{ weather_tess_dir }}/weather"
+    mode: "0755"
+
+- name: Start this machine's weather at the place a layer suggests, unless it has its own
+  ansible.builtin.copy:
+    dest: "{{ weather_settings_dir }}/weather.json"
+    content: "{{ weather_location | to_json }}\n"
+    force: false
+    mode: "0644"
+  when: weather_location | length > 0
+
+- name: Create the directory of the modules' bindings
+  ansible.builtin.file:
+    path: "{{ weather_bindings | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Add the weather panel's binding
+  ansible.builtin.copy:
+    src: weather.lua
+    dest: "{{ weather_bindings }}"
+    mode: "0644"
+  notify: Reload the compositor

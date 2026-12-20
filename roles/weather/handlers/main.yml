@@ -1,0 +1,5 @@
+---
+- name: Reload the compositor
+  ansible.builtin.command: "{{ weather_tess_dir }}/helpers/compositor reload"
+  changed_when: true
+  failed_when: false

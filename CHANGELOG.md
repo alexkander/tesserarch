@@ -28,7 +28,8 @@ layer pins a version, and a major version tells it the release needs something f
 - A battery and power panel, with power profiles and a charge limit where the firmware allows one.
 - A Bluetooth panel, through BlueZ.
 - A calendar with clocks for other time zones, one of them in the bar.
-- The weather from Open-Meteo, in the bar and a panel.
+- The weather from Open-Meteo, in the bar and a panel: the `weather` module, on until a machine
+  turns it off with `tess module disable weather`.
 - A lock screen, a screensaver, idle steps that lock and suspend, and a night light, in one panel.
 - A system monitor: gauges in the bar, which a layer may hide, and a panel.
 - A clipboard history of texts and images, without the secrets password managers mark.

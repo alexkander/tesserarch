@@ -30,3 +30,6 @@ packages, files, services and bindings. Everything else is in every machine.
   `hl.env`, as the login screen starts Hyprland without a login shell.
 - **Off unless asked for.** A layer lists its modules in `modules`; a machine's
   `~/.config/tesserarch/modules.yml`, written by `tess module enable` and `disable`, wins over it.
+- **Or on unless turned off**, for a piece nearly every machine wants: its name is also in
+  `modules_on_by_default`, and its `tasks/main.yml` installs it unless it is in `modules_off`
+  (`roles/weather/` shows how). `tess module disable` lists it there.

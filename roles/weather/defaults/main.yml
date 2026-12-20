@@ -1,4 +1,6 @@
 ---
 weather_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
-weather_settings_dir: "{{ ansible_facts.env.HOME }}/.config/tesserarch"
+weather_settings_dir: "{{ ansible_facts.env.XDG_CONFIG_HOME | default(ansible_facts.env.HOME ~ '/.config', true) }}/tesserarch"
+weather_marker: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules/weather"
+weather_bindings: "{{ ansible_facts.env.HOME }}/.config/hypr/modules/weather.lua"
 weather_location: {}

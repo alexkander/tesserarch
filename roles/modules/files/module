@@ -12,14 +12,16 @@ import yaml
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tesserarch"
 STATE = CONFIG / "modules.yml"
 AVAILABLE = CONFIG / "modules.json"
+ON_BY_DEFAULT = CONFIG / "modules-on-by-default.json"
 SUMMARY = "Optional modules: parts of the desktop a machine adds or removes as a whole."
 DETAILS = """\
     tess module list           every module, and whether this machine has it
     tess module enable NAME    add it: records it, then runs its role through bootstrap.sh
     tess module disable NAME   remove it: its packages, files and bindings go too
 
-The list of enabled modules is kept in ~/.config/tesserarch/modules.yml, outside the
-clone; every later ./bootstrap.sh keeps exactly those modules installed and the rest removed.
+The choice is kept in ~/.config/tesserarch/modules.yml, outside the clone: the modules
+enabled, and in modules_off those on by default that were disabled. Every later
+./bootstrap.sh keeps exactly the modules on installed and the rest removed.
 """
 
 
@@ -40,19 +42,31 @@ def available():
         sys.exit("Unknown modules: run ./bootstrap.sh --tags modules from the clone once.")
 
 
+def on_by_default():
+    try:
+        return set(json.loads(ON_BY_DEFAULT.read_text()))
+    except (OSError, ValueError):
+        return set()
+
+
 def enabled():
     try:
         with open(STATE) as f:
-            return list((yaml.safe_load(f) or {}).get("modules") or [])
+            choice = yaml.safe_load(f) or {}
     except OSError:
-        return []
+        choice = {}
+    off = set(choice.get("modules_off") or [])
+    return set(choice.get("modules") or []) | (on_by_default() - off)
 
 
 def save(names):
+    names = set(names)
+    defaults = on_by_default()
+    choice = {"modules": sorted(names - defaults), "modules_off": sorted(defaults - names)}
     CONFIG.mkdir(parents=True, exist_ok=True)
     temporary = STATE.with_suffix(".tmp")
     with open(temporary, "w") as f:
-        yaml.safe_dump({"modules": sorted(set(names))}, f, default_flow_style=False)
+        yaml.safe_dump(choice, f, default_flow_style=False)
     temporary.replace(STATE)
 
 
@@ -80,7 +94,7 @@ def list_modules(_args):
 
 def enable(args):
     known(args.name)
-    save(enabled() + [args.name])
+    save(enabled() | {args.name})
     if apply(args.name) != 0:
         sys.exit(f"The {args.name} role failed. It stays enabled: fix the cause and run tess module enable {args.name} again, or disable it.")
     print(f"Module {args.name} enabled.")
@@ -88,7 +102,7 @@ def enable(args):
 
 def disable(args):
     known(args.name)
-    save([name for name in enabled() if name != args.name])
+    save(enabled() - {args.name})
     if apply(args.name) != 0:
         sys.exit(f"The {args.name} role failed while removing it. Run tess module disable {args.name} again.")
     print(f"Module {args.name} disabled.")

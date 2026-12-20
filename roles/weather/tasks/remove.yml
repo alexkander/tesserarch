@@ -1,0 +1,17 @@
+---
+- name: Remove the weather panel's binding
+  ansible.builtin.file:
+    path: "{{ weather_bindings }}"
+    state: absent
+  notify: Reload the compositor
+
+# weather.json stays, so enabling the module again keeps the place chosen.
+- name: Remove tess weather
+  ansible.builtin.file:
+    path: "{{ weather_tess_dir }}/weather"
+    state: absent
+
+- name: Unmark the weather module
+  ansible.builtin.file:
+    path: "{{ weather_marker }}"
+    state: absent

@@ -114,7 +114,6 @@ bind(mainMod .. " + CTRL + N", "Network", hl.dsp.exec_cmd("quickshell ipc call n
 bind(mainMod .. " + CTRL + ALT + B", "Battery", hl.dsp.exec_cmd("quickshell ipc call battery toggle"))
 bind(mainMod .. " + CTRL + B", "Bluetooth", hl.dsp.exec_cmd("quickshell ipc call bluetooth toggle"))
 bind(mainMod .. " + CTRL + ALT + D", "Calendar", hl.dsp.exec_cmd("quickshell ipc call calendar toggle"))
-bind(mainMod .. " + CTRL + ALT + W", "Weather", hl.dsp.exec_cmd("quickshell ipc call weather toggle"))
 bind(mainMod .. " + CTRL + L", "Lock screen", hl.dsp.exec_cmd("pidof hyprlock || hyprlock"))
 bind(mainMod .. " + CTRL + ALT + C", "Stay awake", hl.dsp.exec_cmd("quickshell ipc call idle toggle"))
 bind(mainMod .. " + CTRL + ALT + M", "System monitor", hl.dsp.exec_cmd("quickshell ipc call sysmon toggle"))

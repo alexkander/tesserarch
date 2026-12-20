@@ -48,7 +48,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Network | a panel from the bar's Wi-Fi icon: the connection, ping, traffic, IP address and gateway, the DNS provider (DHCP, Cloudflare, Google or your own), Wi-Fi on or off, the known and nearby networks, a QR code that shares the Wi-Fi, and a speed test; `tess network` does the same from a terminal | `SUPER + CTRL + N`; arrows or `h`/`j`/`k`/`l` move, `Enter` acts, `Delete` forgets a saved network |
 | Battery and power | a panel from the bar's battery, shown only where there is one: the level, state and time left, the power draw, each battery's health and cycles, a chart of the charge level and the charge or discharge rate over the last hour, 6 hours, day or week from UPower's history, the power profile (power saver, balanced, performance), and, where the firmware lets Linux set it, a charge limit kept between 85 and 90 % with a switch to charge to 100 % until the next boot; `tess battery` does the same from a terminal | `SUPER + CTRL + ALT + B`; arrows or `j`/`k` move, `←`/`→` change the chart's period, `Enter` picks a profile or switches the limit |
 | Bluetooth | a panel from the bar's Bluetooth icon, shown only where there is an adapter: on or off, the connected and paired devices with their battery, and the ones nearby while it is open; pairs, connects, disconnects and forgets | `SUPER + CTRL + B`; arrows or `j`/`k` move, `Enter` acts, `Delete` or `x` forgets |
-| Weather | current conditions, the next 12 hours and 7 days from Open-Meteo, with the chance of rain and millimetres, in the bar and a panel; a city searched in the panel, or `tess weather location set <city>`, is kept only on the machine, and without one it is the city of the time zone; only Open-Meteo is contacted | `SUPER + CTRL + ALT + W`; `/` searches a city, `r` refreshes |
+| Weather (module `weather`, on by default) | current conditions, the next 12 hours and 7 days from Open-Meteo, with the chance of rain and millimetres, in the bar and a panel; a city searched in the panel, or `tess weather location set <city>`, is kept only on the machine, and without one it is the city of the time zone; only Open-Meteo is contacted | `SUPER + CTRL + ALT + W`; `/` searches a city, `r` refreshes |
 | Calendar and clocks | a month calendar with ISO week numbers, opened from either clock in the bar; the arrows (or `h`/`j`/`k`/`l`) move by day and week, `PgUp`/`PgDn` by month and with `Shift` by year, `t` returns to today, `Enter` copies the selected date. Below the clock, the time in the zones added with `tess clock add <zone>`; `Tab` goes to them and `Enter` pins one in the bar, as `tess clock pin <zone>` does | `SUPER + CTRL + ALT + D` |
 | Idle and lock | the bar's mug opens the idle panel: *Stay awake* (off at every login) and the minutes before a screensaver (the wallpaper and a wandering clock), the lock (hyprlock) and suspend, each of which can be turned off; suspending always locks first | `SUPER + CTRL + ALT + C` the panel; `SUPER + CTRL + L` locks; arrows or `j`/`k` move, `←`/`→` or `h`/`l` change a time, `Enter` switches *Stay awake* |
 | Night light | off until turned on; in the same panel, a warmer screen (hyprsunset) between two times of day, changed by half hours, and its warmth | the idle panel; `tess night on`, `off`, `set start|end <HH:MM>`, `set temperature <kelvin>` |
@@ -401,7 +401,8 @@ shows the folders and devices; `Enter` opens the selected folder. The GUI is at
 ## Optional modules
 
 Some parts of the desktop are modules: a machine has them only after asking for them, and drops
-them whole, packages, files and bindings included.
+them whole, packages, files and bindings included. A few nearly every machine wants, such as the
+weather, are on until a machine turns them off.
 
 ```bash
 tess module list                # every module on offer, on or off on this machine
@@ -411,7 +412,8 @@ tess module disable NAME        # remove it the same way
 
 The machine's choice lives in `~/.config/tesserarch/modules.yml`, outside the clone, and
 `bootstrap.sh` passes it to every run: each run keeps exactly those modules installed and removes
-the others. Without the file, a layer's `modules` decides. A run removes only a module it installed
+the others; it lists the modules turned on and, in `modules_off`, those on by default that were
+turned off. Without the file, a layer's `modules` and `modules_off` decide. A run removes only a module it installed
 on that machine, so a program or a configuration put there by other means stays.
 
 | Module | What it adds |
@@ -430,6 +432,7 @@ on that machine, so a program or a configuration put there by other means stays.
 | `sync` | Syncthing, `tess sync`, and the bar's arrows and panel |
 | `tailnet` | Tailscale, `tess tailnet`, the subnet routes per network, and the bar's shield and panel |
 | `vpn` | the NetworkManager OpenVPN plugin, `tess vpn`, AWS Client VPN's SAML tunnels and the home DNS keeper; the bar's shield and panel |
+| `weather` | on by default: `tess weather`, the bar's weather and its panel; turning it off keeps the place chosen |
 | `tmux` | tmux with Omarchy's keys and theme, sessions that survive a reboot, `tess tmux` and its binding |
 
 ## Future features
@@ -499,6 +502,7 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `aws_sso_sessions`, `aws_sso_profiles` | SSO sessions and profiles the `aws` module adds to `~/.aws/config`, as `{corp: {sso_start_url: https://example.awsapps.com/start, sso_region: eu-west-1}}` and `{dev: {sso_session: corp, sso_account_id: 111111111111, sso_role_name: Developer}}` |
 | `backup_repositories`, `backup_kept_elsewhere` | folders under `~` with git repositories, whose unpushed work the backup warns about, and folders another copy keeps; both stay out of the backup |
 | `modules` | the optional modules a new machine has, as `[tmux]`; a machine's own `~/.config/tesserarch/modules.yml` wins |
+| `modules_off` | the modules on by default that a new machine leaves out, as `[weather]`; the machine's own file wins here too |
 | `mise_tools`, `mise_tools_extra` | the tools the `mise` module installs with `mise use --global`, as `[node, pnpm]` |
 | `modules_available_extra` | modules the layer offers, by name with a one-line description |
 | `greeter_autologin` | `true` logs the user into the desktop at boot, without the login screen |

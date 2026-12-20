@@ -15,7 +15,9 @@ modules_available:
   tailnet: "Tailscale, its subnet routes off on the home network, tess tailnet and the tunnels panel"
   tmux: "tmux with Omarchy's keys, sessions that survive a reboot, and tess tmux"
   vpn: "OpenVPN profiles by name through NetworkManager, AWS Client VPN's SAML ones too; tess vpn and the tunnels panel"
+  weather: "the weather from Open-Meteo in the bar and its panel, and tess weather; on unless turned off"
 modules_available_extra: {}
+modules_on_by_default: [weather]
 modules_settings_dir: "{{ ansible_facts.env.XDG_CONFIG_HOME | default(ansible_facts.env.HOME ~ '/.config', true) }}/tesserarch"
 modules_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
 modules_state_dir: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules"

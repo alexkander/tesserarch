@@ -140,7 +140,12 @@ Scope {
       }
     }
     stderr: StdioCollector {
-      onStreamFinished: if (text.trim()) weather.message = text.trim().split("\n").pop()
+      onStreamFinished: {
+        if (text.startsWith("usage: tess ")) {
+          weather.report = null
+          weather.message = "Enable the weather module: tess module enable weather"
+        } else if (text.trim()) weather.message = text.trim().split("\n").pop()
+      }
     }
   }
 
