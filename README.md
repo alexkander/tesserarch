@@ -74,6 +74,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Runtimes (module `mise`) | [mise](https://mise.jdx.dev) for per-user runtimes and tools, such as Node or pnpm, its shims on the desktop's and a login shell's `PATH`, and the tools a layer lists in `mise_tools` installed at their latest version; the updates panel lists and updates them | — |
 | Developer tools (modules `python`, `ansible`, `kubernetes`, `opentofu`, `opencode`, `rclone`) | uv and Poetry; ansible-lint; kubectl, Helm, Flux, the Kubernetes Python client and Freelens; OpenTofu; opencode; rclone for cloud storage | — |
 | Local services (module `docker`) | Docker, Compose and Buildx, with images and volumes in their own Btrfs subvolume, `@docker`, out of the snapshots; Postgres, MariaDB, Mongo, Redis, RabbitMQ, pgAdmin, phpMyAdmin and Redis Insight ready to add with `tess services add`, or your own compose file; `tess volumes` backs their volumes up and restores them ([docs/local-services.md](docs/local-services.md)); a panel lists them, and the app launcher has the added web tools | `SUPER + CTRL + ALT + S`; arrows or `j`/`k` move, `Enter` adds, starts or stops the selected one, `o` opens its page |
+| Backup | `tess backup`: what exists only on this machine (browser profiles, SSH, gnupg, the keyring, this desktop's settings, `Desktop`, `Documents`, `Pictures`, the local services' volumes and a bundle of the layer's clone) to a USB drive, encrypted with age, and back on a clean install (see below) | — |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -147,6 +148,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Runtimes | [mise](https://mise.jdx.dev) | `mise`, a module | the tools stay in `~/.local/share/mise` and `~/.config/mise` when the module is removed; a module's login-shell settings go in `~/.config/tesserarch/profile.d/` |
 | Developer tools | [uv](https://github.com/astral-sh/uv), [Poetry](https://python-poetry.org), [ansible-lint](https://github.com/ansible/ansible-lint), [kubectl](https://kubernetes.io), [Helm](https://helm.sh), [Flux](https://fluxcd.io), [the Kubernetes Python client](https://github.com/kubernetes-client/python), [Freelens](https://github.com/freelensapp/freelens), [OpenTofu](https://opentofu.org), [opencode](https://opencode.ai), [rclone](https://rclone.org) | `python`, `ansible`, `kubernetes`, `opentofu`, `opencode`, `rclone`, modules | each installs its packages and removes them when turned off |
 | Local services | [Docker](https://www.docker.com), [Compose](https://github.com/docker/compose) and [Buildx](https://github.com/docker/buildx), `tess services`, `tess volumes`; the panel, [Quickshell](https://quickshell.org) | `docker`, a module; `bar` | the BuildKit cache capped; containers resolve through the host; `docker` without sudo; removing the module keeps the subvolume, the added services and their volumes |
+| Backup | `tess backup`, with [age](https://age-encryption.org) and [udisks](https://github.com/storaged-project/udisks) to mount the drive | `backup` | a layer adds its apps' paths in `backup_include_extra` |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -213,6 +215,49 @@ tess ssh-key show github
 `gitlab`), and the `~/.ssh/config` lines that would use it. It adds only the key: `~/.ssh/config`
 and `known_hosts` stay yours, so the first connection to a host asks to trust it. The key has no
 passphrase unless `--passphrase` is given.
+
+## Backup to a USB drive
+
+`tess backup` carries what exists only on this machine, and what the bootstrap cannot bring back, to
+a removable drive.
+
+```bash
+tess backup backup [--to DIR]       # everything below into DIR/tess-backup/HOST-STAMP.tar.age
+tess backup list [--from DIR]       # the backups on the drive
+tess backup restore [--from DIR] [--archive NAME]   # put the latest one (or NAME) back
+tess backup audit                   # what in ~, ~/.config and ~/.local no list decides on
+```
+
+- A backup holds:
+  - the browsers' profiles and sessions (LibreWolf, Firefox, Chrome, Chromium, Brave, Vivaldi and
+    Edge, whichever are here), without their caches;
+  - SSH's `config` and `known_hosts`, gnupg, the keyring, AWS, kube, the shell history;
+  - this desktop's own settings (`~/.config/tesserarch`, `~/.config/hypr/local.lua`) and Freelens';
+  - `Desktop`, `Documents` and `Pictures`;
+  - the local services' Docker volumes, through `tess volumes`, when the `docker` module is on;
+  - a git bundle of the layer's clone with its `.env`;
+  - what the layer adds in `backup_include_extra`, as `{path: .config/Code/User, exclude: [History]}`,
+    with `close: <process>` for an app that must be closed first.
+- Each backup is a new `tar.gz` encrypted with age. An empty passphrase stands for the fixed
+  `tess-backup-empty-passphrase`: the file is still an age file, and protects nothing.
+- Without `--to` or `--from` it asks which drive under `/run/media/$USER` to use, and when none is
+  mounted offers the removable partitions and mounts the chosen one with `udisksctl`. It waits for a
+  browser whose profile it copies to be closed, and first warns about git repositories with work not
+  pushed: git is a backup only once pushed. `backup_repositories` names the folders under `~` that
+  hold them and `backup_kept_elsewhere` the ones another copy already keeps (a synced folder); both
+  stay out of the backup and out of `audit`.
+- The drive also gets the `backup` script and a README. A clean install restores with only
+  `python`, `age` and `git`: `python3 /run/media/$USER/<drive>/tess-backup/backup restore`. When the
+  checkout is missing it is cloned from the bundle, so the repository needs no forge key; then run
+  its `bootstrap.sh`.
+- `restore` moves what each path replaces to `~/.local/state/tess/backup/displaced/STAMP/` and never
+  deletes it. What the backup leaves out on purpose (a cache) is carried over from the copy it
+  replaces. The volumes are restored when the docker module is on; otherwise it prints how to
+  restore them later.
+- `audit`, also printed after each backup, names every entry of `~`, `~/.config`, `~/.local`,
+  `~/.local/share` and `~/.local/state` that is neither backed up nor deliberately left out; a layer
+  decides on its own in `backup_include_extra` or `backup_decided_extra`.
+- Without tess a backup opens with `age -d HOST-STAMP.tar.age | tar -xz`.
 
 ## Optional modules
 
@@ -305,6 +350,8 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `bar_settings_extra` | the bar's settings merged over the base's `bar_settings`, as `{sysmon_gauges: false}` to hide the system monitor's gauges |
 | `git_settings_extra` | git settings merged over the base's `git_settings`, as `{core.editor: vim}` |
 | `recent_files_remember` | `false` turns off the recent-files lists of GTK apps and LibreOffice and removes the recorded history |
+| `backup_include_extra`, `backup_decided_extra` | paths `tess backup` copies, as `[{path: .config/Code/User, exclude: [History]}]`, and paths it leaves out on purpose |
+| `backup_repositories`, `backup_kept_elsewhere` | folders under `~` with git repositories, whose unpushed work the backup warns about, and folders another copy keeps; both stay out of the backup |
 | `modules` | the optional modules a new machine has, as `[tmux]`; a machine's own `~/.config/tesserarch/modules.yml` wins |
 | `mise_tools`, `mise_tools_extra` | the tools the `mise` module installs with `mise use --global`, as `[node, pnpm]` |
 | `modules_available_extra` | modules the layer offers, by name with a one-line description |
@@ -341,6 +388,8 @@ weather panel names it.
 | Quickshell | LGPL-3.0-only |
 | cryptsetup, Plymouth, pacman, pacman-contrib | GPL-2.0-or-later |
 | git | GPL-2.0-only |
+| age | BSD-3-Clause |
+| udisks | GPL-2.0-or-later, LGPL-2.0-or-later |
 | GNOME Keyring | GPL-2.0-or-later, LGPL-2.1-or-later |
 | libsecret | LGPL-2.1-or-later |
 | OpenSSH | BSD and ISC licences, MIT, public domain |

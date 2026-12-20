@@ -39,6 +39,7 @@ layer pins a version, and a major version tells it the release needs something f
 - git set for a linear history, `tess git` for the machine's identity and `tess ssh-key` for one key per destination.
 - `recent_files_remember: false` turns off the recent-files history of GTK apps and LibreOffice.
 - Optional modules: `tess module` adds or removes one, and each machine keeps its own choice.
+- `tess backup`: this machine's own state to a USB drive, encrypted with age, and back.
 - The `tmux` module: tmux with sessions that survive a reboot, and `tess tmux`.
 - The `mise` module: mise, its shims on the `PATH`, and the tools a layer lists.
 - Developer tool modules: `python`, `ansible`, `kubernetes`, `opentofu`, `opencode` and `rclone`.

@@ -1,0 +1,8 @@
+---
+backup_pacman: [age, udisks2]
+backup_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+backup_settings: "{{ ansible_facts.env.HOME }}/.config/tesserarch/backup.json"
+backup_repositories: []
+backup_kept_elsewhere: []
+backup_include_extra: []
+backup_decided_extra: []

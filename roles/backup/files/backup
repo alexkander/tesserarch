@@ -1,0 +1,584 @@
+#!/usr/bin/env python3
+
+import argparse
+import datetime
+import fnmatch
+import getpass
+import json
+import os
+import pty
+import selectors
+import shutil
+import socket
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+from pathlib import Path
+
+HOME = Path.home()
+FOLDER = "tess-backup"
+SUFFIX = ".tar.age"
+EMPTY = "tess-backup-empty-passphrase"
+STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "tess/backup"
+REPO_RECORD = HOME / ".config/tesserarch/repo"
+SETTINGS = HOME / ".config/tesserarch/backup.json"
+ELECTRON_CACHES = ["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "Crashpad", "logs"]
+CHROMIUM_CACHES = ["*/Cache", "*/Code Cache", "*/GPUCache", "*/DawnGraphiteCache", "*/DawnWebGPUCache",
+                   "*/Service Worker/CacheStorage", "*/Service Worker/ScriptCache", "ShaderCache",
+                   "GrShaderCache", "GraphiteDawnCache", "component_crx_cache", "Crashpad", "Singleton*"]
+FIREFOX_CACHES = ["*/cache2", "*/startupCache", "*/crashes", "*/minidumps", "*/lock", "*/.parentlock",
+                  "*/storage/default/*/cache", "*/storage/temporary", "Crash Reports", "Pending Pings"]
+INCLUDE = [
+    {"path": ".config/librewolf", "close": "librewolf", "exclude": FIREFOX_CACHES},
+    {"path": ".mozilla/firefox", "close": "firefox", "exclude": FIREFOX_CACHES},
+    {"path": ".config/google-chrome*", "close": "chrome", "exclude": CHROMIUM_CACHES},
+    {"path": ".config/chromium", "close": "chromium", "exclude": CHROMIUM_CACHES},
+    {"path": ".config/BraveSoftware", "close": "brave", "exclude": ["*/" + c for c in CHROMIUM_CACHES]},
+    {"path": ".config/vivaldi*", "close": "vivaldi-bin", "exclude": CHROMIUM_CACHES},
+    {"path": ".config/microsoft-edge*", "close": "msedge", "exclude": CHROMIUM_CACHES},
+    {"path": ".ssh/config"},
+    {"path": ".ssh/known_hosts"},
+    {"path": ".gnupg", "exclude": ["S.*"]},
+    {"path": ".local/share/keyrings"},
+    {"path": ".aws", "exclude": ["sso", "cli"]},
+    {"path": ".kube", "exclude": ["cache"]},
+    {"path": ".bash_history"},
+    {"path": ".config/tesserarch"},
+    {"path": ".config/hypr/local.lua"},
+    {"path": ".config/Freelens", "exclude": ELECTRON_CACHES},
+    {"path": "Desktop"},
+    {"path": "Documents"},
+    {"path": "Pictures"},
+]
+DECIDED_ELSEWHERE = {
+    "the repository writes them": [
+        ".gitconfig", ".bash_profile", ".bash_profile.*~", ".bashrc", ".bash_logout", ".config/hypr",
+        ".config/quickshell", ".config/alacritty", ".config/tmux", ".config/environment.d", ".config/systemd",
+        ".config/autostart", ".config/mise", ".config/mimeapps.list", ".config/gtk-3.0", ".config/gtk-4.0",
+        ".config/user-dirs.*", ".config/git", ".local/bin", ".local/lib", ".local/share/applications",
+        ".local/share/icons", ".local/share/wallpapers", ".local/share/dbus-1", ".local/state/wallpaper",
+        ".local/state/tess", ".local/state/tesserarch", ".local/state/quickshell"],
+    "caches, trash and state the apps rebuild": [
+        ".cache", ".local/share/Trash", ".local/share/gvfs-metadata", ".local/share/recently-used.xbel",
+        ".local/state/wireplumber", ".local/state/mise", ".local/share/mise", ".local/share/uv",
+        ".local/share/hyprland", ".local/state/hyprland", ".local/share/tmux", ".config/dconf", ".config/pulse",
+        ".config/yay", ".ansible", ".local/share/flatpak", ".local/share/pki"],
+    "a reinstall joins again, signs in again or downloads it again": [".mozilla"],
+    "kept elsewhere": [".ssh"],
+    "empty or the user's to sort": ["Downloads", "Music", "Videos", "Public", "Templates"],
+}
+AUDIT_ROOTS = ["", ".config", ".local", ".local/share", ".local/state"]
+SUMMARY = "Back up this machine's own state to a removable drive, encrypted with age, and restore it."
+DETAILS = f"""\
+    tess backup backup [--to DIR]       copy every listed path, the Docker volumes of the local services
+                                        and a bundle of this repository into DIR/{FOLDER}/HOST-STAMP{SUFFIX}
+    tess backup list [--from DIR]       the backups on the drive
+    tess backup restore [--from DIR] [--archive NAME]
+                                        put the latest backup (or NAME) back; what it replaces moves to
+                                        {STATE}/displaced/STAMP/ and is never deleted
+    tess backup audit                   what in ~, ~/.config and ~/.local no list decides on
+
+Without --to or --from it asks which drive under /run/media/$USER to use, and offers to mount a
+removable one when none is. The drive also gets this script and a README, so a clean install
+restores with only python and age: python3 DIR/{FOLDER}/backup restore
+An empty passphrase stands for {EMPTY}, which protects nothing.
+"""
+
+
+class Fail(Exception):
+    pass
+
+
+def say(colour, text):
+    print(f"\033[{colour}m{text}\033[0m" if sys.stdout.isatty() and not os.environ.get("NO_COLOR") else text, flush=True)
+
+
+def need_terminal(verb):
+    if not sys.stdin.isatty():
+        raise Fail(f"{verb} asks for a passphrase: run it in a terminal")
+
+
+def confirm(question):
+    return input(f"{question} Type yes: ").strip() == "yes"
+
+
+def drives():
+    root = Path("/run/media") / getpass.getuser()
+    return sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
+
+
+def unmounted():
+    listing = subprocess.run(["lsblk", "--json", "--paths", "--output", "PATH,RM,HOTPLUG,TYPE,FSTYPE,MOUNTPOINTS,LABEL,SIZE"],
+                             capture_output=True, text=True)
+    found = []
+
+    def walk(devices, removable):
+        for device in devices:
+            outer = removable or device.get("rm") or device.get("hotplug")
+            if (outer and device.get("type") == "part" and device.get("fstype")
+                    and not any(device.get("mountpoints") or [])):
+                found.append(device)
+            walk(device.get("children", []), outer)
+
+    walk(json.loads(listing.stdout or "{}").get("blockdevices", []), False)
+    return found
+
+
+def mount_one(verb):
+    candidates = unmounted()
+    if not candidates:
+        return []
+    need_terminal(verb)
+    print("No drive is mounted. Removable partitions:")
+    for n, device in enumerate(candidates, 1):
+        print(f"  {n}. {device['path']}  {device.get('label') or ''}  {device.get('size') or ''}")
+    answer = input("Mount which? ").strip()
+    if not answer.isdigit() or not 1 <= int(answer) <= len(candidates):
+        raise Fail("no drive chosen")
+    done = subprocess.run(["udisksctl", "mount", "--block-device", candidates[int(answer) - 1]["path"]],
+                          capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Fail(f"udisksctl could not mount it: {done.stderr.strip()}")
+    return drives()
+
+
+def choose_drive(given, verb):
+    if given:
+        path = Path(given).expanduser()
+        if path.name == FOLDER:
+            path = path.parent
+        if not path.is_dir():
+            raise Fail(f"no folder {path}")
+        return path
+    found = drives() or (mount_one(verb) if shutil.which("udisksctl") else [])
+    if not found:
+        raise Fail(f"no drive mounted under /run/media/{getpass.getuser()}; plug one in, or pass a folder")
+    need_terminal(verb)
+    for n, path in enumerate(found, 1):
+        print(f"  {n}. {path}")
+    answer = input("Which drive? ").strip()
+    if not answer.isdigit() or not 1 <= int(answer) <= len(found):
+        raise Fail("no drive chosen")
+    return found[int(answer) - 1]
+
+
+# age reads a passphrase only from its terminal, so it runs on a pseudo-terminal that answers for it.
+def run_age(args, passphrase):
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.execvp("age", ["age", *args])
+    selector = selectors.DefaultSelector()
+    selector.register(terminal, selectors.EVENT_READ)
+    prompts, said = "", ""
+    while selector.get_map():
+        for key, _ in selector.select():
+            try:
+                chunk = os.read(key.fd, 4096).decode(errors="replace")
+            except OSError:
+                chunk = ""
+            if not chunk:
+                selector.unregister(key.fd)
+                continue
+            said += chunk
+            prompts += chunk
+            if prompts.rstrip().endswith(":"):
+                os.write(terminal, passphrase.encode() + b"\n")
+                prompts = ""
+    os.close(terminal)
+    status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+    if status != 0:
+        lines = [line for line in said.splitlines() if "error" in line.lower()]
+        raise Fail("age failed: " + (lines[0].split("error:", 1)[-1].strip() if lines else "no reason given"))
+
+
+def through_fifo(age_args, passphrase, worker, mode):
+    with tempfile.TemporaryDirectory(prefix="tess-backup-") as private:
+        fifo = Path(private) / "stream"
+        os.mkfifo(fifo, 0o600)
+        errors = []
+
+        def work():
+            try:
+                with open(fifo, mode) as stream:
+                    worker(stream)
+            except Exception as error:
+                errors.append(error)
+
+        thread = threading.Thread(target=work, daemon=True)
+        thread.start()
+        try:
+            run_age([arg if arg != "FIFO" else str(fifo) for arg in age_args], passphrase)
+        finally:
+            if thread.is_alive():
+                try:
+                    os.close(os.open(fifo, (os.O_WRONLY if "r" in mode else os.O_RDONLY) | os.O_NONBLOCK))
+                except OSError:
+                    pass
+                thread.join(5)
+        if errors:
+            raise Fail(f"the archive stream failed: {errors[0]}")
+
+
+def wait_closed(process):
+    while subprocess.run(["pgrep", "-x", process], capture_output=True).returncode == 0:
+        need_terminal("this")
+        input(f"Close {process}, then press Enter. ")
+
+
+def skipped(entry, relative):
+    return any(fnmatch.fnmatch(relative, pattern) or fnmatch.fnmatch(relative.split("/")[0], pattern)
+               for pattern in entry.get("exclude", []))
+
+
+def included():
+    return INCLUDE + settings().get("include", [])
+
+
+def expanded():
+    for entry in included():
+        if any(c in entry["path"] for c in "*?["):
+            for match in sorted(HOME.glob(entry["path"])):
+                yield dict(entry, path=str(match.relative_to(HOME)))
+        else:
+            yield entry
+
+
+def owner_of(relative):
+    for entry in included():
+        head = "/".join(relative.split("/")[:entry["path"].count("/") + 1])
+        if fnmatch.fnmatch(head, entry["path"]):
+            return head, dict(entry, path=head)
+    return None, None
+
+
+def add_entry(tar, entry):
+    source = HOME / entry["path"]
+    if not source.exists() and not source.is_symlink():
+        return False
+
+    def keep(info):
+        inside = "/".join(info.name.split("/")[2 + entry["path"].count("/"):])
+        return None if inside and skipped(entry, inside) else info
+
+    tar.add(source, arcname=f"home/{entry['path']}", filter=keep)
+    return True
+
+
+def settings():
+    try:
+        return json.loads(SETTINGS.read_text())
+    except FileNotFoundError:
+        return {}
+
+
+def repositories(root, depth=3):
+    if (root / ".git").exists():
+        yield root
+    elif depth and root.is_dir() and not root.is_symlink():
+        try:
+            children = sorted(root.iterdir())
+        except OSError:
+            return
+        for child in children:
+            yield from repositories(child, depth - 1)
+
+
+def git_warnings():
+    for repo in (r for root in settings().get("repositories", []) for r in repositories(HOME / root)):
+        status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--branch"],
+                                capture_output=True, text=True).stdout
+        problems = []
+        if any(not line.startswith("##") for line in status.splitlines()):
+            problems.append("uncommitted changes")
+        if "[ahead" in status.split("\n", 1)[0]:
+            problems.append("commits not pushed")
+        if not subprocess.run(["git", "-C", str(repo), "remote"], capture_output=True, text=True).stdout.strip():
+            problems.append("no remote")
+        if problems:
+            say("33", f"  {repo.relative_to(HOME)}: {', '.join(problems)}; git is a backup only once pushed")
+
+
+def volumes_into(tar, private):
+    command = HOME / ".local/lib/tess/volumes"
+    if not command.exists():
+        say("2", "  volumes: no tess volumes here (the docker module is off), skipped")
+        return
+    staging = Path(private) / "volumes"
+    staging.mkdir()
+    done = subprocess.run([str(command), "backup"], cwd=staging)
+    if done.returncode != 0:
+        raise Fail("tess volumes backup failed; nothing written")
+    for folder in staging.iterdir():
+        for archive in sorted(folder.glob("*.tar.gz")):
+            tar.add(archive, arcname=f"volumes/{archive.name}")
+
+
+def repo_into(tar):
+    if not REPO_RECORD.exists():
+        return
+    checkout = Path(REPO_RECORD.read_text().strip())
+    if not (checkout / ".git").exists():
+        return
+    with tempfile.TemporaryDirectory(prefix="tess-backup-repo-") as private:
+        bundle = Path(private) / "repository.bundle"
+        subprocess.run(["git", "-C", str(checkout), "bundle", "create", str(bundle), "--all"],
+                       check=True, capture_output=True)
+        tar.add(bundle, arcname="repo/repository.bundle")
+        origin = subprocess.run(["git", "-C", str(checkout), "remote", "get-url", "origin"],
+                                capture_output=True, text=True).stdout.strip()
+        record = Path(private) / "where"
+        place = str(checkout.relative_to(HOME)) if HOME in checkout.parents else str(checkout)
+        record.write_text(f"{place}\n{origin}\n")
+        tar.add(record, arcname="repo/where")
+        if (checkout / ".env").exists():
+            tar.add(checkout / ".env", arcname="repo/.env")
+    say("32", f"  repository: a bundle of {checkout}")
+
+
+def install_kit(target):
+    target.mkdir(exist_ok=True)
+    shutil.copyfile(Path(__file__).resolve(), target / "backup")
+    (target / "backup").chmod(0o755)
+    (target / "README.md").write_text(README)
+
+
+def backup(args):
+    drive = choose_drive(args.to, "backup")
+    need_terminal("backup")
+    print("Repositories to push first:")
+    git_warnings()
+    for entry in expanded():
+        if entry.get("close") and (HOME / entry["path"]).exists():
+            wait_closed(entry["close"])
+    first = getpass.getpass("Passphrase for this backup (empty for none): ")
+    if getpass.getpass("Again: ") != first:
+        raise Fail("the two passphrases differ; nothing written")
+    if not first:
+        say("33", f"No passphrase: anyone with the drive opens it, with age -d and {EMPTY}.")
+    target = drive / FOLDER
+    install_kit(target)
+    name = f"{socket.gethostname()}-{datetime.datetime.now():%Y%m%d%H%M%S}{SUFFIX}"
+    partial = target / (name + ".part")
+    STATE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="backup-", dir=STATE) as private:
+
+        def write(stream):
+            with tarfile.open(fileobj=stream, mode="w|gz") as tar:
+                for entry in expanded():
+                    if add_entry(tar, entry):
+                        say("32", f"  {entry['path']}")
+                    else:
+                        say("2", f"  {entry['path']}: not here, skipped")
+                volumes_into(tar, private)
+                repo_into(tar)
+
+        try:
+            through_fifo(["--passphrase", "--output", str(partial), "FIFO"], first or EMPTY, write, "wb")
+            partial.rename(target / name)
+        finally:
+            partial.unlink(missing_ok=True)
+    say("32", f"Backed up into {target / name} ({(target / name).stat().st_size // 1048576} MB).")
+    audit(None)
+
+
+def archives(target):
+    return sorted(target.glob(f"*{SUFFIX}"), key=lambda p: p.name.rsplit("-", 1)[-1])
+
+
+def list_backups(args):
+    target = choose_drive(args.source, "list") / FOLDER
+    found = archives(target)
+    if not found:
+        raise Fail(f"no backups in {target}")
+    for path in found:
+        print(f"  {path.name}  {path.stat().st_size // 1048576} MB")
+
+
+def displace(path, displaced):
+    if path.exists() or path.is_symlink():
+        destination = displaced / "files" / path.relative_to(HOME)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(path), destination)
+        return destination
+    return None
+
+
+def carry_over(entry, moved):
+    if not moved or not moved.is_dir():
+        return
+    for child in moved.iterdir():
+        if skipped(entry, child.name) and not (HOME / entry["path"] / child.name).exists():
+            shutil.move(str(child), HOME / entry["path"] / child.name)
+
+
+def restore(args):
+    target = choose_drive(args.source, "restore") / FOLDER
+    found = archives(target)
+    archive = target / args.archive if args.archive else (found[-1] if found else None)
+    if not archive or not archive.is_file():
+        raise Fail(f"no backup to restore in {target}")
+    need_terminal("restore")
+    for entry in included():
+        if entry.get("close"):
+            wait_closed(entry["close"])
+    stamp = f"{datetime.datetime.now():%Y%m%d%H%M%S}"
+    displaced = STATE / "displaced" / stamp
+    print(f"Restoring {archive.name} into {HOME}. What it replaces moves to {displaced}.")
+    if not confirm("Go on?"):
+        print("Nothing restored.")
+        return
+    passphrase = getpass.getpass(f"Passphrase of {archive.name}: ") or EMPTY
+    STATE.mkdir(parents=True, exist_ok=True)
+    landing = Path(tempfile.mkdtemp(prefix="restore-", dir=STATE))
+    landing.chmod(0o700)
+    volumes = landing / f"tess-volumes-{stamp}"
+    moved, handled, entries = {}, set(), {}
+
+    def read(stream):
+        with tarfile.open(fileobj=stream, mode="r|gz") as tar:
+            for member in tar:
+                parts = member.name.split("/")
+                if ".." in parts or member.name.startswith("/"):
+                    continue
+                if parts[0] == "home":
+                    relative = "/".join(parts[1:])
+                    owner, entry = owner_of(relative)
+                    if owner is None:
+                        continue
+                    if owner not in handled:
+                        handled.add(owner)
+                        entries[owner] = entry
+                        moved[owner] = displace(HOME / owner, displaced)
+                        say("32", f"  {owner}")
+                    member.name = relative
+                    tar.extract(member, HOME, filter="tar")
+                elif parts[0] == "volumes":
+                    volumes.mkdir(exist_ok=True)
+                    member.name = parts[-1]
+                    tar.extract(member, volumes, filter="data")
+                elif parts[0] == "repo":
+                    member.name = "/".join(parts[1:])
+                    tar.extract(member, landing / "repo", filter="data")
+
+    through_fifo(["--decrypt", "--output", "FIFO", str(archive)], passphrase, read, "rb")
+    for owner, previous in moved.items():
+        carry_over(entries[owner], previous)
+    keep = restore_repo(landing / "repo") | restore_volumes(volumes)
+    if not keep:
+        shutil.rmtree(landing)
+    say("32", f"Restored. Check that everything works, then delete {displaced}.")
+
+
+def restore_repo(folder):
+    if not (folder / "where").exists():
+        return False
+    place, origin = (folder / "where").read_text().splitlines()[:2]
+    checkout = Path(place) if place.startswith("/") else HOME / place
+    if checkout.exists():
+        say("2", f"  repository: {checkout} exists, left as it is; its bundle is in {folder}")
+        return True
+    checkout.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "clone", "--quiet", str(folder / "repository.bundle"), str(checkout)], check=True)
+    if origin:
+        subprocess.run(["git", "-C", str(checkout), "remote", "set-url", "origin", origin], check=True)
+    if (folder / ".env").exists():
+        shutil.copyfile(folder / ".env", checkout / ".env")
+        (checkout / ".env").chmod(0o600)
+    say("32", f"  repository: cloned into {checkout}; run its bootstrap.sh to rebuild the desktop")
+    return False
+
+
+def restore_volumes(folder):
+    if not folder.exists():
+        return False
+    command = HOME / ".local/lib/tess/volumes"
+    if command.exists() and subprocess.run([str(command), "restore", "--yes"], cwd=folder).returncode == 0:
+        return False
+    say("33", f"  volumes: not restored yet. Once the docker module is on (tess module enable docker):"
+              f" cd {folder} && tess volumes restore, then delete {folder.parent}")
+    return True
+
+
+def audit(args):
+    decided = ([entry["path"] for entry in included()] + [p for paths in DECIDED_ELSEWHERE.values() for p in paths]
+               + settings().get("decided", []) + settings().get("repositories", [])
+               + settings().get("kept_elsewhere", []))
+    loose = []
+    for root in AUDIT_ROOTS:
+        base = HOME / root
+        if not base.is_dir():
+            continue
+        for child in sorted(base.iterdir()):
+            relative = str(child.relative_to(HOME))
+            if relative in AUDIT_ROOTS:
+                continue
+            if any(fnmatch.fnmatch(relative, p) or p.startswith(relative + "/") or relative.startswith(p + "/")
+                   for p in decided):
+                continue
+            loose.append(relative)
+    if loose:
+        say("33", "On no list, so not backed up: " + ", ".join(loose))
+        say("33", "A layer decides on each with backup_include_extra, backup_decided_extra, "
+                   "backup_repositories or backup_kept_elsewhere.")
+    else:
+        say("2", "Every entry of ~, ~/.config and ~/.local is on a list.")
+
+
+README = f"""\
+# tess backup
+
+This folder holds backups of a tesserarch machine: its own state, the Docker volumes of
+its local services and a bundle of the repository, each archive encrypted with age.
+
+## Restore on a clean install
+
+1. Install Arch, then: sudo pacman -S python age git
+2. Mount this drive and run: python3 /run/media/$USER/<drive>/{FOLDER}/backup restore
+3. Type the backup's passphrase (empty if it was made without one).
+
+It clones the repository from the bundle when the checkout is missing; run its bootstrap.sh to
+rebuild the desktop, then `tess module enable docker` and the restore of the volumes it prints.
+
+## Without this script
+
+    age -d HOST-STAMP{SUFFIX} | tar -xz      # an empty passphrase is {EMPTY}
+
+home/ holds the paths relative to the home folder, volumes/ one tar.gz per Docker volume, repo/ the
+repository bundle and its .env.
+"""
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess backup", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest="verb", metavar="VERB", required=True)
+    sub = verbs.add_parser("backup", help="back up into a drive")
+    sub.add_argument("--to", metavar="DIR")
+    sub.set_defaults(func=backup)
+    sub = verbs.add_parser("list", help="the backups on a drive")
+    sub.add_argument("--from", dest="source", metavar="DIR")
+    sub.set_defaults(func=list_backups)
+    sub = verbs.add_parser("restore", help="restore the latest backup")
+    sub.add_argument("--from", dest="source", metavar="DIR")
+    sub.add_argument("--archive", metavar="NAME")
+    sub.set_defaults(func=restore)
+    verbs.add_parser("audit", help="what no list decides on").set_defaults(func=audit)
+    args = parser.parse_args(argv)
+    if args.verb != "audit" and not shutil.which("age"):
+        print("tess backup: age is missing: sudo pacman -S age", file=sys.stderr)
+        return 1
+    try:
+        args.func(args)
+    except Fail as error:
+        print(f"tess backup: {error}", file=sys.stderr)
+        return 1
+    except (KeyboardInterrupt, EOFError):
+        print()
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

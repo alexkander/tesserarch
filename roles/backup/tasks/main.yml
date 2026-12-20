@@ -1,0 +1,40 @@
+---
+- name: Install age and udisks, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [backup]
+  vars:
+    packages_pacman_wanted: "{{ backup_pacman }}"
+  tags: [backup]
+
+- name: Create the directories of tess and of this machine's settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ backup_tess_dir }}"
+    - "{{ backup_settings | dirname }}"
+  tags: [backup]
+
+- name: Install tess backup
+  ansible.builtin.copy:
+    src: backup
+    dest: "{{ backup_tess_dir }}/backup"
+    mode: "0755"
+  tags: [backup]
+
+- name: Write what the layer adds to the backup and what it keeps elsewhere
+  ansible.builtin.copy:
+    content: "{{ backup_layer_settings | to_nice_json }}\n"
+    dest: "{{ backup_settings }}"
+    mode: "0644"
+  vars:
+    backup_layer_settings:
+      repositories: "{{ backup_repositories }}"
+      kept_elsewhere: "{{ backup_kept_elsewhere }}"
+      include: "{{ backup_include_extra }}"
+      decided: "{{ backup_decided_extra }}"
+  tags: [backup]
