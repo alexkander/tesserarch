@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tesserarch/keyboards.json"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "tess/keyboard"
+SUMMARY = "Build, flash, draw and show the QMK keyboards this machine declares."
+DETAILS = """\
+    tess keyboard list                       the declared keyboards; the first is the default
+    tess keyboard build [BOARD] [--controller C]
+                                             compile the keymap (C: one of the board's controllers; default all)
+    tess keyboard flash [BOARD] [left|right] [--controller C]
+                                             flash it; a split board flashes one half, or both in turn
+    tess keyboard draw [BOARD] [--output DIR] draw every layer as SVG
+    tess keyboard show [BOARD]               open the layout panel; Esc closes it
+    tess keyboard doctor                     check the QMK toolchain
+
+The keyboards are declared in qmk_boards, written to ~/.config/tesserarch/keyboards.json.
+On a split board, USB goes on the left half: that half is the left one, and both run the same image.
+Part of the qmk module: tess module disable qmk removes it with the toolchain.
+"""
+
+
+class Failure(Exception):
+    pass
+
+
+def load():
+    try:
+        data = json.loads(CONFIG.read_text())
+    except (OSError, ValueError):
+        raise Failure(f"no keyboards declared: {CONFIG} is missing; list them in qmk_boards and run the qmk module")
+    if not data.get("boards"):
+        raise Failure("no keyboards declared: list them in qmk_boards")
+    return data
+
+
+def board(data, name):
+    boards = data["boards"]
+    name = name or next(iter(boards))
+    if name not in boards:
+        raise Failure(f"no keyboard called {name}; declared: {', '.join(boards)}")
+    return name, boards[name]
+
+
+def run(*args, **kwargs):
+    return subprocess.run(args, check=True, **kwargs)
+
+
+def target(spec):
+    return ["-kb", spec["keyboard"], "-km", spec["keymap"]]
+
+
+def controllers(spec, chosen):
+    known = spec.get("controllers") or {"default": []}
+    if chosen is None:
+        return known
+    if chosen not in known:
+        raise Failure(f"no controller called {chosen}; this board has: {', '.join(known)}")
+    return {chosen: known[chosen]}
+
+
+def env_args(values):
+    return [arg for value in values for arg in ("-e", value)]
+
+
+def build(spec, chosen):
+    for values in controllers(spec, chosen).values():
+        run("qmk", "compile", *target(spec), *env_args(values))
+
+
+def flash(spec, side, chosen):
+    if chosen is None:
+        chosen = next(iter(spec.get("controllers") or {"default": []}))
+    values = controllers(spec, chosen)[chosen]
+    if not spec.get("split"):
+        if side:
+            raise Failure("only a split board has halves")
+        run("qmk", "flash", *target(spec), *env_args(values))
+        return
+    for half in [side] if side else ["left", "right"]:
+        print(f"Connect USB to the {half} half, then press its reset button.", flush=True)
+        run("qmk", "flash", *target(spec), *env_args(values))
+    if side != "left":
+        print("Done. Put USB back on the left half.")
+
+
+# keymap-drawer draws layers in the keymap's order and lets a keymap's draw_config override the file's.
+def overview(source, destination, columns, order):
+    keymap = yaml.safe_load(source.read_text())
+    keymap["layers"] = {name: keymap["layers"][name] for name in order}
+    keymap["draw_config"] = {"n_columns": columns, "dark_mode": True}
+    destination.write_text(yaml.safe_dump(keymap, allow_unicode=True, sort_keys=False))
+
+
+def drawings(data, name, spec):
+    return Path(spec.get("drawings") or Path(data["userspace"]) / "drawings" / name)
+
+
+# Like QMK, look for the keymap from the keyboard's revision folder up to its family's.
+def keymap_source(userspace, spec):
+    parts = spec["keyboard"].split("/")
+    for depth in range(len(parts), 0, -1):
+        source = userspace.joinpath("keyboards", *parts[:depth], "keymaps", spec["keymap"], "keymap.c")
+        if source.exists():
+            return source
+    raise Failure(f"no keymap {spec['keymap']} for {spec['keyboard']} under {userspace / 'keyboards'}")
+
+
+def draw(data, name, spec, output):
+    userspace = Path(data["userspace"])
+    layers = spec["layers"]
+    out = Path(output or drawings(data, name, spec))
+    style = userspace / "keymap-drawer.yaml"
+    drawer = ["keymap", "-c", str(style if style.exists() else data["drawer_config"])]
+    keymap_c = keymap_source(userspace, spec)
+    with tempfile.TemporaryDirectory() as work:
+        work = Path(work)
+        parsed = run("qmk", "c2json", *target(spec), str(keymap_c), capture_output=True, text=True).stdout
+        # keymap-drawer only reads numbered layer keys, so the layer enum is numbered in the declared order.
+        for index, layer in enumerate(layers):
+            parsed = re.sub(rf"\b_{layer}\b", str(index), parsed)
+        (work / "numbered.json").write_text(parsed)
+        info = run("qmk", "info", "-kb", spec["keyboard"], "-f", "json", capture_output=True, text=True).stdout
+        (work / "info.json").write_text(info)
+        out.mkdir(parents=True, exist_ok=True)
+        run(*drawer, "parse", "-q", str(work / "numbered.json"), "-c", str(spec["columns"]), "-l", *layers,
+            "-o", str(out / "keymap.yaml"))
+        layout = ["-j", str(work / "info.json"), "-l", spec["layout"]]
+        if spec.get("layer_pages"):
+            run(*drawer, "draw", *layout, str(out / "keymap.yaml"), "-o", str(out / "layers.svg"))
+            for layer in layers:
+                run(*drawer, "draw", *layout, str(out / "keymap.yaml"), "-s", layer, "-o", str(out / f"{layer.lower()}.svg"))
+        view = spec.get("overview") or {}
+        overview(out / "keymap.yaml", work / "overview.yaml", view.get("columns", 1), view.get("layers", layers))
+        run(*drawer, "draw", *layout, str(work / "overview.yaml"), "-o", str(out / "overview.svg"))
+    print(f"Drew {len(layers)} layers into {out}")
+
+
+# Qt draws keymap-drawer's CSS wrong, so the panel shows PNGs rendered by librsvg, as imv would draw them.
+def rendered(name, svgs):
+    cache = CACHE / name
+    cache.mkdir(parents=True, exist_ok=True)
+    for svg in svgs:
+        png = cache / (svg.stem + ".png")
+        if not png.exists() or png.stat().st_mtime < svg.stat().st_mtime:
+            run("rsvg-convert", "--width", "2400", "--keep-aspect-ratio", str(svg), "-o", str(png))
+    return cache
+
+
+def show(data, name, spec):
+    folder = Path(drawings(data, name, spec))
+    if not (folder / "overview.svg").exists():
+        raise Failure(f"no drawing in {folder}: run tess keyboard draw {name}")
+    pages = [layer.lower() for layer in spec["layers"]] if spec.get("layer_pages") else []
+    cache = rendered(name, [folder / "overview.svg"] + [folder / f"{page}.svg" for page in pages])
+    title = spec.get("title") or f"{name} layout"
+    os.execvp("quickshell", ["quickshell", "ipc", "call", "keyboard", "open", title, str(cache), " ".join(pages)])
+
+
+def show_list(data):
+    for name, spec in data["boards"].items():
+        print(f"{name}  {spec['keyboard']}  keymap {spec['keymap']}{'  split' if spec.get('split') else ''}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="tess keyboard", description=SUMMARY, epilog=DETAILS,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("list")
+    for verb in ("build", "flash", "draw", "show"):
+        sub = commands.add_parser(verb)
+        sub.add_argument("board", nargs="?")
+        if verb in ("build", "flash"):
+            sub.add_argument("--controller")
+        if verb == "flash":
+            sub.add_argument("side", nargs="?", choices=["left", "right"])
+        if verb == "draw":
+            sub.add_argument("--output")
+    commands.add_parser("doctor")
+    args = parser.parse_args(argv)
+
+    if args.command == "doctor":
+        os.execvp("qmk", ["qmk", "doctor"])
+    data = load()
+    if args.command == "list":
+        show_list(data)
+        return
+    # "flash left" reads as a side, not a board called left.
+    if args.command == "flash" and args.board in ("left", "right") and args.side is None:
+        args.side, args.board = args.board, None
+    name, spec = board(data, args.board)
+    if args.command == "build":
+        build(spec, args.controller)
+    elif args.command == "flash":
+        flash(spec, args.side, args.controller)
+    elif args.command == "draw":
+        draw(data, name, spec, args.output)
+    else:
+        show(data, name, spec)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Failure as error:
+        sys.exit(f"tess keyboard: {error}")
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode or 1)

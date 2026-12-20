@@ -1,0 +1,5 @@
+local bind, mainMod = ...
+
+{% for name, board in qmk_boards.items() if board.shortcut is defined %}
+bind(mainMod .. " + {{ board.shortcut }}", "{{ board.title | default(name ~ ' layout') }}", hl.dsp.exec_cmd("$HOME/.local/bin/tess keyboard show {{ name }}"))
+{% endfor %}

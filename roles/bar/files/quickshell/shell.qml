@@ -111,6 +111,12 @@ ShellRoot {
     compositor: compositor
   }
 
+  Keyboard {
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
+    compositor: compositor
+  }
+
   Aws {
     theme: theme
     font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })

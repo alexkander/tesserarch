@@ -1,0 +1,22 @@
+---
+- name: Look for the qmk module on this machine
+  ansible.builtin.stat:
+    path: "{{ qmk_marker }}"
+  register: qmk_installed
+  tags: [qmk]
+
+- name: Install the qmk module
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags: [qmk]
+  when: "'qmk' in modules | default([])"
+  tags: [qmk]
+
+- name: Remove the qmk module
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [qmk]
+  when: "'qmk' not in modules | default([]) and qmk_installed.stat.exists"
+  tags: [qmk]

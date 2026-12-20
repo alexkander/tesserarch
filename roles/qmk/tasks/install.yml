@@ -1,0 +1,125 @@
+---
+- name: Create the directory of the modules installed here
+  ansible.builtin.file:
+    path: "{{ qmk_marker | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Mark the qmk module as installed here
+  ansible.builtin.copy:
+    dest: "{{ qmk_marker }}"
+    content: ""
+    force: false
+    mode: "0644"
+
+# The qmk package brings the AVR and ARM toolchains, both flashers and the udev rules that let the user flash without sudo.
+- name: Install the QMK CLI and toolchain, uv for keymap-drawer and librsvg for the panel, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [qmk]
+  vars:
+    packages_pacman_wanted: "{{ qmk_pacman }}"
+
+# Not `qmk setup`, which prompts and tracks master; not the git module either, which fails on a shallow clone of a tag (ansible-core 2.22).
+- name: Clone qmk_firmware at the pinned release
+  ansible.builtin.command:
+    argv: [git, clone, --depth, "1", --branch, "{{ qmk_firmware_version }}", "{{ qmk_firmware_repo }}", "{{ qmk_home }}"]
+    creates: "{{ qmk_home }}"
+
+- name: Read the release qmk_firmware is at
+  ansible.builtin.command:
+    argv: [git, -C, "{{ qmk_home }}", describe, --tags, --exact-match]
+  register: qmk_firmware_current
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Move qmk_firmware to the pinned release  # noqa: command-instead-of-module
+  ansible.builtin.shell: >-
+    git -C {{ qmk_home | quote }} fetch --depth 1 origin tag {{ qmk_firmware_version | quote }} &&
+    git -C {{ qmk_home | quote }} checkout --quiet {{ qmk_firmware_version | quote }}
+  changed_when: true
+  when: qmk_firmware_current.stdout | trim != qmk_firmware_version
+
+- name: Read the state of qmk_firmware's submodules
+  ansible.builtin.command:
+    argv: [git, -C, "{{ qmk_home }}", submodule, status, --recursive]
+  register: qmk_firmware_submodules
+  changed_when: false
+  check_mode: false
+
+- name: Check out qmk_firmware's submodules at the pinned release
+  ansible.builtin.command:
+    argv: [git, -C, "{{ qmk_home }}", submodule, update, --init, --recursive, --depth, "1"]
+  changed_when: true
+  when: qmk_firmware_submodules.stdout_lines | select('match', '^[-+U]') | list | length > 0
+
+# qmk doctor warns without it, because qmk setup always adds it.
+- name: Name the official repository as upstream
+  community.general.git_config:
+    scope: local
+    repo: "{{ qmk_home }}"
+    name: remote.upstream.url
+    value: "{{ qmk_firmware_repo }}"
+
+- name: Read the QMK CLI settings
+  ansible.builtin.command: "qmk config {{ item.key }}"
+  register: qmk_config_current
+  changed_when: false
+  check_mode: false
+  loop: "{{ qmk_settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Point the QMK CLI at the checkout and the layer's keymaps
+  ansible.builtin.command: "qmk config {{ item.item.key }}={{ item.item.value }}"
+  changed_when: true
+  loop: "{{ qmk_config_current.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: item.stdout | trim | regex_replace(' \([a-z]+\)$', '') != item.item.key ~ '=' ~ item.item.value
+
+- name: Install keymap-drawer for the layer drawings
+  ansible.builtin.command: uv tool install keymap-drawer
+  args:
+    creates: "{{ qmk_keymap_drawer }}"
+
+- name: Create the directories of tess keyboard, its settings and its default drawing style
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ qmk_tess_dir }}", "{{ qmk_settings_dir }}", "{{ qmk_drawer_config | dirname }}"]
+
+- name: Install tess keyboard
+  ansible.builtin.copy:
+    src: keyboard
+    dest: "{{ qmk_tess_dir }}/keyboard"
+    mode: "0755"
+
+- name: Install the default drawing style, for a userspace without its own keymap-drawer.yaml
+  ansible.builtin.copy:
+    src: keymap-drawer.yaml
+    dest: "{{ qmk_drawer_config }}"
+    mode: "0644"
+
+- name: Write the keyboards this machine declares, for tess keyboard
+  ansible.builtin.copy:
+    dest: "{{ qmk_settings_dir }}/keyboards.json"
+    content: "{{ {'userspace': qmk_userspace_dir, 'drawer_config': qmk_drawer_config, 'boards': qmk_boards} | to_nice_json(indent=2, sort_keys=false) }}\n"
+    mode: "0644"
+
+- name: Create the directory of the modules' bindings
+  ansible.builtin.file:
+    path: "{{ qmk_bindings | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Add a binding for each keyboard's layout
+  ansible.builtin.template:
+    src: qmk.lua.j2
+    dest: "{{ qmk_bindings }}"
+    mode: "0644"
+  notify: Reload the compositor

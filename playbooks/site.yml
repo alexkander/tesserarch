@@ -101,6 +101,8 @@
       tags: [sync]
     - role: alexkander.tesserarch.aws
       tags: [aws]
+    - role: alexkander.tesserarch.qmk
+      tags: [qmk]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:
