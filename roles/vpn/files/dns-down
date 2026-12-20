@@ -1,0 +1,5 @@
+#!/bin/sh
+# OpenVPN's --down for SAML profiles (saml-tunnel): undo dns-up.
+rm -f "$TESS_VPN_STATE/connected"
+resolvectl revert "$dev" 2>/dev/null
+exit 0

@@ -1,0 +1,534 @@
+#!/usr/bin/env python3
+"""Register OpenVPN profiles by name, and connect, switch and disconnect them.
+
+    tess vpn add <name> <file.ovpn> [--dns-domain DOMAIN]... [--credentials FILE] [--full-tunnel]
+                                   [--browser COMMAND]
+    tess vpn remove <name>
+    tess vpn list
+    tess vpn connect <name>
+    tess vpn disconnect
+
+NetworkManager runs each profile as the connection tess-vpn-<name>, imported
+from the .ovpn wherever it is. The registry, ~/.config/tess-vpn/profiles.json,
+maps each name to that file; it is this workstation's state and never part of
+the repository.
+
+A .ovpn with auth-federate is a SAML profile (AWS Client VPN with a browser
+login): NetworkManager cannot run it, so it runs as tess-vpn-saml@<name>, with
+AWS's own OpenVPN, after a login in the browser that the user unit
+tess-vpn-saml-session@<name> runs again whenever the tunnel drops.
+
+Stdlib only: python is on any machine Ansible can manage.
+"""
+
+import argparse
+import getpass
+import json
+import os
+import re
+import random
+import shlex
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+HOME = Path.home()
+REGISTRY = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "tess-vpn/profiles.json"
+
+PREFIX = "tess-vpn-"
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "tess-vpn"
+SAML_HELPER = os.environ.get("TESS_VPN_SAML_HELPER", "/usr/local/lib/tess-vpn/saml-tunnel")
+OPENVPN = os.environ.get("TESS_VPN_OPENVPN", "/usr/local/lib/tess-vpn/aws-openvpn")
+# Where the system unit's RuntimeDirectory is: dns-up marks the tunnel connected there.
+STATE_ROOT = Path(os.environ.get("TESS_VPN_STATE_ROOT", "/run"))
+SAML_PORT = 35001          # AWS's client listens here, so the endpoint's IdP posts here
+LOGIN_TIMEOUT = 300        # seconds to wait for the browser login
+RETRY_TIMEOUT = 300        # seconds to keep asking a server that does not answer, as after resume
+CONNECT_TIMEOUT = 30       # seconds from starting the tunnel to its up script
+POLL = 2
+NAME_PATTERN = re.compile(r"[A-Za-z0-9._-]+")
+
+
+class Failure(Exception):
+    pass
+
+
+def log(message):
+    print(f"tess vpn: {message}", file=sys.stderr)
+
+
+# --- registry --------------------------------------------------------------
+
+
+def load_registry():
+    try:
+        return json.loads(REGISTRY.read_text())
+    except FileNotFoundError:
+        return {}
+
+
+def save_registry(profiles):
+    REGISTRY.parent.mkdir(parents=True, exist_ok=True)
+    REGISTRY.write_text(json.dumps(dict(sorted(profiles.items())), indent=2) + "\n")
+
+
+def is_saml(entry):
+    return isinstance(entry, dict) and entry.get("kind") == "saml"
+
+
+def path_of(entry):
+    return entry["path"] if isinstance(entry, dict) else entry
+
+
+def system_unit(name):
+    return f"tess-vpn-saml@{name}.service"
+
+
+def session_unit(name):
+    return f"tess-vpn-saml-session@{name}.service"
+
+
+def check_name(name):
+    if not NAME_PATTERN.fullmatch(name):
+        raise Failure(f"invalid name {name!r}: use letters, digits, '.', '_' and '-'")
+
+
+def known(name, profiles):
+    if name not in profiles:
+        raise Failure(f"no profile named {name!r} (tess vpn list shows them)")
+
+
+# --- nmcli -----------------------------------------------------------------
+
+
+def nmcli(*args):
+    done = subprocess.run(["nmcli", *args], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Failure(done.stderr.strip() or f"nmcli {args[0]} {args[1]} failed")
+    return done.stdout
+
+
+def active(profiles=None):
+    """The registered name whose connection is up, or logging in, or None."""
+    profiles = load_registry() if profiles is None else profiles
+    for name, entry in profiles.items():
+        if is_saml(entry) and (unit_active(session_unit(name), user=True)
+                               or unit_active(system_unit(name))):
+            return name
+    for line in nmcli("-t", "-f", "NAME", "connection", "show", "--active").splitlines():
+        if line.startswith(PREFIX):
+            return line[len(PREFIX):]
+    return None
+
+
+# --- systemd ---------------------------------------------------------------
+
+
+def systemctl(*args, user=False):
+    command = ["systemctl", *(["--user"] if user else []), *args]
+    done = subprocess.run(command, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Failure(done.stderr.strip() or f"systemctl {' '.join(args)} failed")
+    return done.stdout
+
+
+def unit_active(unit, user=False):
+    command = ["systemctl", *(["--user"] if user else []), "is-active", "--quiet", unit]
+    return subprocess.run(command, capture_output=True).returncode == 0
+
+
+def exists(name):
+    names = nmcli("-t", "-f", "NAME", "connection", "show").splitlines()
+    return PREFIX + name in names
+
+
+# --- .ovpn -----------------------------------------------------------------
+
+
+def read_login(path):
+    try:
+        lines = path.read_text().splitlines()
+    except OSError as error:
+        raise Failure(f"cannot read the credentials in {path}: {error.strerror}") from None
+    if len(lines) < 2:
+        raise Failure(f"{path} must hold the username and the password, one per line")
+    return lines[0], lines[1]
+
+
+def credentials(ovpn, given=None):
+    """(user, password) for an auth-user-pass profile, or None without one.
+
+    They come from `given`, else from the file auth-user-pass names, on their
+    first two lines; with neither, they are asked for, which needs a terminal.
+    """
+    for line in ovpn.read_text().splitlines():
+        words = shlex.split(line, comments=True)
+        if not words or words[0] != "auth-user-pass":
+            continue
+        if given:
+            return read_login(Path(given).expanduser())
+        if len(words) > 1:
+            return read_login(ovpn.parent / Path(words[1]).expanduser())
+        if not sys.stdin.isatty():
+            raise Failure(f"{ovpn.name} asks for a username and password: run tess vpn add in a terminal")
+        return input("VPN username: "), getpass.getpass("VPN password: ")
+    return None
+
+
+# --- commands --------------------------------------------------------------
+
+
+def federated(ovpn):
+    return any(shlex.split(line, comments=True)[:1] == ["auth-federate"]
+               for line in ovpn.read_text().splitlines())
+
+
+def sanitized(path):
+    """The SAML helper's reading of a .ovpn: config, host, port, random_hostname."""
+    try:
+        done = subprocess.run([SAML_HELPER, "sanitize", str(path)], capture_output=True, text=True)
+    except FileNotFoundError:
+        raise Failure(f"{SAML_HELPER} is not installed; enable the vpn module: tess module enable vpn") from None
+    if done.returncode != 0:
+        raise Failure(done.stderr.strip().removeprefix("saml-tunnel: ") or "the SAML helper failed")
+    return json.loads(done.stdout)
+
+
+def add_saml(name, ovpn, domains, browser, profiles):
+    sanitized(ovpn)
+    if exists(name):
+        nmcli("connection", "delete", "id", PREFIX + name)
+    entry = {"kind": "saml", "path": str(ovpn), "domains": [d.lstrip("~") for d in domains]}
+    if browser:
+        entry["browser"] = browser
+    profiles[name] = entry
+    save_registry(profiles)
+    print(f"{name}: {ovpn} (SAML)")
+
+
+def add(name, path, domains, given_credentials=None, full_tunnel=False, browser=None):
+    check_name(name)
+    ovpn = Path(path).expanduser().resolve()
+    if not ovpn.is_file():
+        raise Failure(f"no such file: {ovpn}")
+    if federated(ovpn):
+        if given_credentials or full_tunnel:
+            raise Failure(f"{ovpn.name} logs in through the browser (auth-federate): "
+                          "--credentials and --full-tunnel do not apply")
+        add_saml(name, ovpn, domains, browser, load_registry())
+        return
+    if browser:
+        raise Failure("--browser is only for SAML profiles (auth-federate)")
+    login = credentials(ovpn, given_credentials)
+    profiles = load_registry()
+
+    # Imported before the old one goes, so a failed import leaves it intact.
+    out = nmcli("connection", "import", "type", "openvpn", "file", str(ovpn))
+    match = re.search(r"\(([0-9a-f-]{36})\)", out)
+    if not match:
+        raise Failure(f"could not read the imported connection from: {out.strip()}")
+    uuid = match.group(1)
+    if exists(name):
+        nmcli("connection", "delete", "id", PREFIX + name)
+
+    settings = ["connection.id", PREFIX + name, "connection.autoconnect", "no"]
+    if not full_tunnel:
+        # NetworkManager otherwise gives a VPN the default route and the default
+        # DNS whatever the server pushes, and a split-tunnel endpoint drops the
+        # rest of the internet. This keeps only the routes the server pushes.
+        settings += ["ipv4.never-default", "yes", "ipv6.never-default", "yes"]
+    if login:
+        settings += ["+vpn.data", f"username={login[0]}", "+vpn.data", "password-flags=0",
+                     "vpn.secrets", f"password={login[1]}"]
+    if domains:
+        settings += ["ipv4.dns-search", ",".join("~" + d.lstrip("~") for d in domains)]
+    nmcli("connection", "modify", uuid, *settings)
+
+    profiles[name] = str(ovpn)
+    save_registry(profiles)
+    print(f"{name}: {ovpn}")
+
+
+def remove(name):
+    profiles = load_registry()
+    known(name, profiles)
+    if is_saml(profiles[name]):
+        if active(profiles) == name:
+            stop_saml(name)
+    elif exists(name):
+        nmcli("connection", "delete", "id", PREFIX + name)
+    del profiles[name]
+    save_registry(profiles)
+
+
+def show_list():
+    profiles = load_registry()
+    if not profiles:
+        print("No VPN profiles. Add one with: tess vpn add <name> <file.ovpn>")
+        return
+    current = active(profiles)
+    width = max(map(len, profiles))
+    for name, entry in profiles.items():
+        mark = "*" if name == current else " "
+        print(f"{mark} {name:<{width}}  {path_of(entry)}" + ("  (SAML)" if is_saml(entry) else ""))
+
+
+def notify(headline, description="", urgent=False):
+    command = ["notify-send", "-a", "VPN", "-i", "network-vpn"]
+    if urgent:
+        command += ["-u", "critical"]
+    subprocess.run([*command, headline, *([description] if description else [])],
+                   capture_output=True)
+
+
+def take_down(name, profiles):
+    if is_saml(profiles.get(name)):
+        stop_saml(name)
+    else:
+        nmcli("connection", "down", "id", PREFIX + name)
+
+
+def stop_saml(name):
+    # The session first, so it does not log in again when the tunnel goes.
+    systemctl("stop", session_unit(name), user=True)
+    systemctl("stop", system_unit(name))
+
+
+def connect(name):
+    profiles = load_registry()
+    known(name, profiles)
+    current = active(profiles)
+    if current == name:
+        return
+    try:
+        if current:
+            take_down(current, profiles)
+        if is_saml(profiles[name]):
+            # The session notifies once the tunnel is up.
+            systemctl("start", session_unit(name), user=True)
+            print(f"{name}: logging in through the browser")
+            return
+        nmcli("connection", "up", "id", PREFIX + name)
+    except Failure as failure:
+        notify(f"VPN {name} failed", str(failure), urgent=True)
+        raise
+    notify(f"VPN {name} connected")
+
+
+def disconnect():
+    profiles = load_registry()
+    current = active(profiles)
+    if not current:
+        print("No VPN is connected.")
+        return
+    take_down(current, profiles)
+    notify(f"VPN {current} disconnected")
+
+
+# --- SAML session ------------------------------------------------------------
+
+
+def open_browser(url, entry):
+    command = [*shlex.split(entry["browser"]), url] if entry.get("browser") else ["xdg-open", url]
+    # In a scope of its own: left in the session unit, a browser this starts would die with it on disconnect.
+    command = ["systemd-run", "--user", "--scope", "--collect", "--quiet", "--", *command]
+    subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def write_private(path, text):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as handle:
+        handle.write(text)
+
+
+def server_address(profile):
+    host = profile["host"]
+    if profile["random_hostname"]:
+        host = f"{random.getrandbits(48):012x}.{host}"
+    try:
+        return socket.getaddrinfo(host, None, socket.AF_INET)[0][4][0]
+    except OSError as error:
+        raise Failure(f"cannot resolve {profile['host']}: {error}") from None
+
+
+def challenge(folder, profile):
+    """(ip, sid, url): ask the server for its SAML login, as the user, with no tunnel."""
+    ip = server_address(profile)
+    write_private(folder / "acs", f"N/A\nACS::{SAML_PORT}\n")
+    try:
+        done = subprocess.run([OPENVPN, "--config", str(folder / "config"), "--remote", ip,
+                               profile["port"], "--auth-user-pass", str(folder / "acs"),
+                               "--auth-retry", "none", "--verb", "3"],
+                              capture_output=True, text=True, timeout=CONNECT_TIMEOUT)
+        out = done.stdout + done.stderr
+    except subprocess.TimeoutExpired:
+        out = ""
+    match = re.search(r"AUTH_FAILED,CRV1:R:([^:]+):[^:]*:(https://\S+)", out)
+    if not match:
+        raise Failure(f"the server at {ip} sent no SAML login")
+    return ip, match.group(1), match.group(2)
+
+
+def saml_login(url, entry):
+    """The SAMLResponse the browser posts to 127.0.0.1:SAML_PORT, or None in time."""
+    received = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
+            received.update(urllib.parse.parse_qs(body))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"<p>VPN login received. This tab closes itself.</p>"
+                             b"<script>window.close()</script>")
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", SAML_PORT), Handler)
+    server.timeout = 0.5
+    try:
+        open_browser(url, entry)
+        deadline = time.monotonic() + LOGIN_TIMEOUT
+        while "SAMLResponse" not in received and time.monotonic() < deadline:
+            server.handle_request()
+    finally:
+        server.server_close()
+    return received.get("SAMLResponse", [None])[0]
+
+
+def tunnel_up(name):
+    """Wait for dns-up's mark; False when the tunnel ends first or never comes up."""
+    mark = STATE_ROOT / f"tess-vpn-saml-{name}" / "connected"
+    deadline = time.monotonic() + CONNECT_TIMEOUT
+    while time.monotonic() < deadline:
+        if mark.exists():
+            return True
+        if not unit_active(system_unit(name)):
+            return False
+        time.sleep(POLL)
+    return False
+
+
+def shutting_down():
+    """True while the machine powers off or reboots: no login again then."""
+    state = subprocess.run(["systemctl", "is-system-running"], capture_output=True, text=True)
+    return state.stdout.strip() == "stopping"
+
+
+def session(name):
+    """Log in, bring the tunnel up, and log in again whenever it drops. The user unit's main."""
+    profiles = load_registry()
+    known(name, profiles)
+    entry = profiles[name]
+    if not is_saml(entry):
+        raise Failure(f"{name} is not a SAML profile")
+    profile = sanitized(entry["path"])
+    folder = RUNTIME / name
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    folder.chmod(0o700)
+    write_private(folder / "config", profile["config"])
+    write_private(folder / "domains", "\n".join(entry.get("domains", [])) + "\n")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    first = True
+    try:
+        while True:
+            deadline = time.monotonic() + RETRY_TIMEOUT
+            while True:
+                try:
+                    ip, sid, url = challenge(folder, profile)
+                    break
+                except Failure as failure:
+                    if time.monotonic() >= deadline:
+                        notify(f"VPN {name} failed", str(failure), urgent=True)
+                        return 1
+                    time.sleep(POLL)
+            if not first:
+                notify(f"VPN {name} dropped", "Logging in again in the browser")
+            response = saml_login(url, entry)
+            if not response:
+                notify(f"VPN {name} failed", "No login arrived from the browser", urgent=True)
+                return 1
+            write_private(folder / "auth", f"N/A\nCRV1::{sid}::{response}\n")
+            write_private(folder / "remote", f"{ip} {profile['port']}\n")
+            systemctl("start", system_unit(name))
+            up = tunnel_up(name)
+            (folder / "auth").unlink(missing_ok=True)
+            if not up:
+                notify(f"VPN {name} failed", "The server refused the login", urgent=True)
+                return 1
+            notify(f"VPN {name} {'connected' if first else 'reconnected'}")
+            first = False
+            while unit_active(system_unit(name)):
+                time.sleep(POLL)
+            if shutting_down():
+                return 0
+    except Failure as failure:
+        notify(f"VPN {name} failed", str(failure), urgent=True)
+        return 1
+    finally:
+        subprocess.run(["systemctl", "stop", system_unit(name)], capture_output=True)
+        for file in ("acs", "auth", "remote", "config", "domains"):
+            (folder / file).unlink(missing_ok=True)
+
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tess vpn", description=__doc__.split("\n\n")[0],
+        formatter_class=argparse.RawDescriptionHelpFormatter, epilog="See README.md.")
+    verbs = parser.add_subparsers(dest="verb", required=True, metavar="VERB")
+    add_parser = verbs.add_parser("add", help="register a .ovpn under a name, or replace it")
+    add_parser.add_argument("name")
+    add_parser.add_argument("file")
+    add_parser.add_argument("--dns-domain", action="append", default=[], metavar="DOMAIN",
+                            help="resolve DOMAIN through the VPN's DNS; repeatable")
+    add_parser.add_argument("--credentials", metavar="FILE",
+                            help="username and password, one per line, instead of the file the "
+                                 ".ovpn names or a prompt")
+    add_parser.add_argument("--full-tunnel", action="store_true",
+                            help="send all traffic and DNS through the VPN, not only the routes "
+                                 "the server pushes")
+    add_parser.add_argument("--browser", metavar="COMMAND",
+                            help="for a SAML profile: open the login with this command and the "
+                                 "URL, such as 'firefox -P work --new-tab'; xdg-open otherwise")
+    verbs.add_parser("remove", help="unregister a profile; the .ovpn stays").add_argument("name")
+    verbs.add_parser("list", help="each profile's name and .ovpn; * marks the connected one")
+    verbs.add_parser("connect", help="connect a profile, dropping the connected one").add_argument("name")
+    verbs.add_parser("disconnect", help="disconnect the connected profile")
+    verbs.add_parser("names", help="the registered names, one per line, for the completion")
+    verbs.add_parser("session", help="run a SAML profile's login and tunnel; "
+                                     "what tess-vpn-saml-session@<name> runs").add_argument("name")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.verb == "add":
+            add(args.name, args.file, args.dns_domain, args.credentials, args.full_tunnel,
+                args.browser)
+        elif args.verb == "remove":
+            remove(args.name)
+        elif args.verb == "list":
+            show_list()
+        elif args.verb == "connect":
+            connect(args.name)
+        elif args.verb == "disconnect":
+            disconnect()
+        elif args.verb == "names":
+            print("\n".join(load_registry()))
+        elif args.verb == "session":
+            return session(args.name) or 0
+    except Failure as failure:
+        log(str(failure))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

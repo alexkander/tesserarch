@@ -1,0 +1,3 @@
+#!/bin/sh
+d={{ vpn_aws_openvpn_dir }}
+exec "$d/ld-musl-x86_64.so.1" --library-path "$d" "$d/acvc-openvpn" "$@"

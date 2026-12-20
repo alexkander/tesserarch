@@ -46,6 +46,7 @@ INCLUDE = [
     {"path": ".kube", "exclude": ["cache"]},
     {"path": ".bash_history"},
     {"path": ".config/tesserarch"},
+    {"path": ".config/tess-vpn"},
     {"path": ".config/hypr/local.lua"},
     {"path": ".config/Freelens", "exclude": ELECTRON_CACHES},
     {"path": "Desktop"},

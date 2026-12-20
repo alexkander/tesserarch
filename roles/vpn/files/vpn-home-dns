@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Keep the home LAN's DNS for the home domains while a full-tunnel VPN is up.
+
+    vpn-home-dns check       each network, home or away, and its routing domains
+    vpn-home-dns apply       add the home domains where missing; prints "changed:" when it did
+    vpn-home-dns <interface> <action>
+                             NetworkManager's dispatcher call: apply on a network change
+
+A VPN that takes the default route also takes DNS: NetworkManager drops the
+LAN's servers from every other link unless that link has routing domains of
+its own. So with such a VPN up, the home names go to the VPN's resolver,
+which does not know them. On a link whose default gateway is the home router,
+known by its MAC as in tailscale-routes, this adds each home domain as a
+routing domain (~domain), so those names keep going to the LAN's DNS server
+and every other name stays in the tunnel. The change goes on the active
+connection only, never on the saved profile, so a network away from home
+never gets it.
+
+Stdlib only: python is on any machine Ansible can manage.
+"""
+
+import json
+import subprocess
+import sys
+import syslog
+from pathlib import Path
+
+CONFIG_FILE = Path("/etc/vpn-home-dns.json")
+# Changes after which a link may be on another network or have lost its domains.
+ACTIONS = {"up", "dhcp4-change"}
+# Interfaces whose default route is not the network the machine is on.
+TUNNEL_PREFIXES = ("tailscale", "tun", "wg")
+NEIGHBOUR_UNKNOWN = {"FAILED", "INCOMPLETE"}
+
+
+class Failure(Exception):
+    pass
+
+
+def run(*command):
+    done = subprocess.run(command, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Failure((done.stderr or done.stdout).strip() or f"{command[0]} failed")
+    return done.stdout
+
+
+def config():
+    """(home gateway MACs, routing domains wanted at home)."""
+    try:
+        data = json.loads(CONFIG_FILE.read_text())
+    except FileNotFoundError:
+        return set(), []
+    return ({mac.lower() for mac in data.get("gateways", [])},
+            [f"~{domain.lstrip('~')}" for domain in data.get("domains", [])])
+
+
+def default_gateways():
+    """(address, interface) of each default route not through a tunnel."""
+    routes = json.loads(run("ip", "-j", "route", "show", "default") or "[]")
+    return [(route["gateway"], route["dev"]) for route in routes
+            if route.get("gateway") and not route.get("dev", "").startswith(TUNNEL_PREFIXES)]
+
+
+def neighbour_mac(address, interface):
+    entries = json.loads(run("ip", "-j", "neigh", "show", address, "dev", interface) or "[]")
+    for entry in entries:
+        if entry.get("lladdr") and not NEIGHBOUR_UNKNOWN & set(entry.get("state", [])):
+            return entry["lladdr"].lower()
+    return ""
+
+
+def gateway_mac(address, interface):
+    """The gateway's MAC, asking for it once when the table has none yet."""
+    mac = neighbour_mac(address, interface)
+    if not mac:
+        # Right after a network comes up the neighbour table can be empty.
+        subprocess.run(["ping", "-c", "1", "-W", "1", "-I", interface, address], capture_output=True)
+        mac = neighbour_mac(address, interface)
+    return mac
+
+
+def link_domains(interface):
+    """The link's search and routing domains, as systemd-resolved has them."""
+    out = run("resolvectl", "domain", interface)
+    return out.partition(":")[2].split()
+
+
+def links():
+    """(interface, gateway, MAC, home?) of each network the machine is on."""
+    known, _ = config()
+    return [(interface, address, mac, bool(mac) and mac in known)
+            for address, interface in default_gateways()
+            for mac in [gateway_mac(address, interface)]]
+
+
+def apply_link(interface, domains):
+    """Add the missing domains to the link's active connection; the ones added."""
+    missing = [domain for domain in domains if domain not in link_domains(interface)]
+    if missing:
+        run("nmcli", "device", "modify", interface, "+ipv4.dns-search", ",".join(missing))
+    return missing
+
+
+def apply(only=None):
+    """[(interface, domains added)] for each home link that lacked some."""
+    _, domains = config()
+    if not domains:
+        return []
+    changes = []
+    for interface, _, _, home in links():
+        if home and only in (None, interface):
+            added = apply_link(interface, domains)
+            if added:
+                changes.append((interface, added))
+    return changes
+
+
+def dispatched(interface, action):
+    """NetworkManager's call: apply quietly, to the journal."""
+    if action not in ACTIONS or interface.startswith(TUNNEL_PREFIXES):
+        return 0
+    try:
+        changes = apply(only=interface)
+    except Failure as failure:
+        syslog.syslog(syslog.LOG_WARNING, str(failure))
+        return 0
+    for changed, added in changes:
+        syslog.syslog(syslog.LOG_NOTICE, f"{changed} is on the home LAN: added {' '.join(added)}")
+    return 0
+
+
+def main(argv):
+    if len(argv) == 2 and argv[0] not in {"check", "apply"}:
+        return dispatched(*argv)
+    if len(argv) != 1 or argv[0] in {"-h", "--help"}:
+        print(__doc__.split("\n\n")[1])
+        return 0 if argv[:1] in (["-h"], ["--help"]) else 2
+    try:
+        if argv[0] == "check":
+            found = links()
+            if not found:
+                print("no default gateway")
+            for interface, address, mac, home in found:
+                domains = " ".join(link_domains(interface)) or "no domains"
+                print(f"{interface}: {'home' if home else 'away'}, gateway {address} "
+                      f"({mac or 'no MAC'}), {domains}")
+        elif argv[0] == "apply":
+            changes = apply()
+            for interface, added in changes:
+                print(f"changed: {interface}: added {' '.join(added)}")
+            if not changes:
+                print("nothing to add")
+    except Failure as failure:
+        print(f"vpn-home-dns: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Run a SAML AWS Client VPN tunnel with AWS's OpenVPN. Part of tess vpn.
+
+    saml-tunnel sanitize <file.ovpn>    print the profile's config, host and port as JSON
+    saml-tunnel run <name>              as root, from tess-vpn-saml@<name>.service
+
+`run` reads what `tess vpn` left for it in /run/user/<uid>/tess-vpn/<name>/:
+- `config`: the sanitized profile;
+- `auth`: N/A and the CRV1 answer;
+- `remote`: the server's IP and port;
+- `domains`: the DNS routing domains.
+
+It takes nothing from those files on trust. A polkit rule lets the user start this unit without
+a password, so the config is checked again against the allowlist, and any file that is not the
+user's own regular file is refused. The only scripts OpenVPN runs are this repo's DNS up and
+down scripts.
+"""
+
+import ipaddress
+import json
+import os
+import re
+import stat
+import sys
+from pathlib import Path
+
+LIB = Path(os.environ.get("TESS_VPN_LIB", "/usr/local/lib/tess-vpn"))
+OPENVPN = os.environ.get("TESS_VPN_OPENVPN", str(LIB / "aws-openvpn"))
+
+# Directives a SAML profile may carry, and what their arguments may look like. Anything else,
+# above all script, plugin and file-reading directives, is refused.
+TOKEN = r"[A-Za-z0-9._:@=+/-]+"
+ALLOWED = {
+    "client": r"",
+    "dev": r"tun",
+    "proto": r"(udp|tcp|udp4|tcp4|tcp-client|tcp4-client)",
+    "resolv-retry": r"(infinite|\d+)",
+    "nobind": r"",
+    "persist-key": r"",
+    "persist-tun": r"",
+    "remote-cert-tls": r"server",
+    "cipher": TOKEN,
+    "data-ciphers": TOKEN,
+    "verb": r"\d",
+    "reneg-sec": r"\d+",
+    "verify-x509-name": rf"{TOKEN}( (name|name-prefix|subject))?",
+    "auth-nocache": r"",
+    "tun-mtu": r"\d+",
+    "mssfix": r"\d*",
+    "key-direction": r"[01]",
+}
+# AWS-only or replaced by tess vpn: dropped from the config.
+DROPPED = {"auth-federate", "auth-retry", "auth-user-pass", "remote", "remote-random-hostname"}
+BLOCKS = {"ca", "cert", "key", "tls-auth", "tls-crypt"}
+NAME = re.compile(r"[A-Za-z0-9._-]+")
+DOMAIN = re.compile(r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*")
+MAX_FILE = 64 * 1024
+
+
+class Refused(Exception):
+    pass
+
+
+def sanitize(text, need_remote=True):
+    """(config, host, port, random_hostname) from a .ovpn's text, or Refused.
+
+    need_remote is off for the config tess vpn already sanitized, which has lost its remote.
+    """
+    kept, host, port, random_hostname = [], None, "443", False
+    lines = iter(text.splitlines())
+    for number, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if not line or line[0] in "#;":
+            continue
+        block = re.fullmatch(r"<([a-z-]+)>", line)
+        if block:
+            tag = block.group(1)
+            if tag not in BLOCKS:
+                raise Refused(f"line {number}: inline <{tag}> is not allowed")
+            kept.append(line)
+            for inner in lines:
+                inner = inner.strip()
+                kept.append(inner)
+                if inner == f"</{tag}>":
+                    break
+                if not re.fullmatch(r"[A-Za-z0-9+/=: -]*", inner):
+                    raise Refused(f"<{tag}> holds something that is not a key or certificate")
+            else:
+                raise Refused(f"<{tag}> is never closed")
+            continue
+        words = line.split()
+        directive, args = words[0], " ".join(words[1:])
+        if not re.fullmatch(r"[a-z0-9-]+", directive):
+            raise Refused(f"line {number} is not an OpenVPN directive")
+        if directive == "remote":
+            if host is None:
+                if not re.fullmatch(r"([A-Za-z0-9-]+\.)+[A-Za-z]{2,}", words[1] if len(words) > 1 else ""):
+                    raise Refused(f"line {number}: remote needs a host name")
+                host = words[1]
+                if len(words) > 2:
+                    if not words[2].isdigit():
+                        raise Refused(f"line {number}: remote's port must be a number")
+                    port = words[2]
+            continue
+        if directive == "remote-random-hostname":
+            random_hostname = True
+            continue
+        if directive in DROPPED:
+            continue
+        if directive not in ALLOWED:
+            raise Refused(f"line {number}: {directive} is not allowed in a SAML profile")
+        if not re.fullmatch(ALLOWED[directive], args):
+            raise Refused(f"line {number}: {directive} has arguments that are not allowed")
+        kept.append(line)
+    if host is None and need_remote:
+        raise Refused("the profile has no remote")
+    return "\n".join(kept) + "\n", host, port, random_hostname
+
+
+def read_own(path, uid):
+    """A regular file owned by uid, never followed through a link."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError as error:
+        raise Refused(f"cannot open {path.name}: {error.strerror}") from None
+    with os.fdopen(fd) as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != uid:
+            raise Refused(f"{path.name} is not a regular file of uid {uid}")
+        if info.st_size > MAX_FILE:
+            raise Refused(f"{path.name} is too large")
+        return handle.read()
+
+
+def run(name):
+    if not NAME.fullmatch(name):
+        raise Refused(f"invalid profile name {name!r}")
+    uid = int(os.environ["TESS_VPN_UID"])
+    source = Path(os.environ.get("TESS_VPN_SOURCE", f"/run/user/{uid}/tess-vpn")) / name
+    info = os.lstat(source)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != uid:
+        raise Refused(f"{source} is not a directory of uid {uid}")
+    state = Path(os.environ["TESS_VPN_STATE"])
+
+    config, _, _, _ = sanitize(read_own(source / "config", uid), need_remote=False)
+    auth = read_own(source / "auth", uid).splitlines()
+    if len(auth) != 2 or auth[0] != "N/A" or not auth[1].startswith("CRV1::"):
+        raise Refused("auth is not a CRV1 answer")
+    remote = read_own(source / "remote", uid).split()
+    if len(remote) != 2 or not remote[1].isdigit():
+        raise Refused("remote is not an address and a port")
+    ipaddress.IPv4Address(remote[0])
+    domains = read_own(source / "domains", uid).split()
+    if not all(DOMAIN.fullmatch(d) for d in domains):
+        raise Refused("domains holds something that is not a domain")
+
+    state.mkdir(parents=True, exist_ok=True)
+    for file, text in (("openvpn.conf", config), ("auth", "\n".join(auth) + "\n")):
+        fd = os.open(state / file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as handle:
+            handle.write(text)
+    args = [OPENVPN, "--config", str(state / "openvpn.conf"), "--remote", remote[0], remote[1],
+            "--auth-user-pass", str(state / "auth"), "--auth-retry", "none",
+            "--script-security", "2", "--up", str(LIB / "dns-up"), "--down", str(LIB / "dns-down"),
+            "--setenv", "TESS_VPN_DOMAINS", " ".join(domains), "--setenv", "TESS_VPN_STATE", str(state)]
+    sys.stdout.flush()
+    os.execv(args[0], args)
+
+
+def main(argv):
+    try:
+        if len(argv) == 3 and argv[1] == "sanitize":
+            config, host, port, random_hostname = sanitize(Path(argv[2]).read_text())
+            print(json.dumps({"config": config, "host": host, "port": port,
+                              "random_hostname": random_hostname}))
+        elif len(argv) == 3 and argv[1] == "run":
+            run(argv[2])
+        else:
+            print(__doc__.split("\n\n")[1], file=sys.stderr)
+            return 2
+    except (Refused, OSError, ValueError, KeyError) as error:
+        print(f"saml-tunnel: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

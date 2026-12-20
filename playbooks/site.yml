@@ -91,6 +91,8 @@
       tags: [rclone]
     - role: alexkander.tesserarch.tailnet
       tags: [tailnet]
+    - role: alexkander.tesserarch.vpn
+      tags: [vpn]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

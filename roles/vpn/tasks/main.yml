@@ -1,0 +1,22 @@
+---
+- name: Look for the vpn module on this machine
+  ansible.builtin.stat:
+    path: "{{ vpn_marker }}"
+  register: vpn_installed
+  tags: [vpn]
+
+- name: Install the vpn module
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags: [vpn]
+  when: "'vpn' in modules | default([])"
+  tags: [vpn]
+
+- name: Remove the vpn module
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [vpn]
+  when: "'vpn' not in modules | default([]) and vpn_installed.stat.exists"
+  tags: [vpn]

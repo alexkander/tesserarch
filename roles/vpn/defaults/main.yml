@@ -1,0 +1,13 @@
+---
+vpn_pacman: [networkmanager-openvpn, libnotify, libarchive]
+vpn_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+vpn_home_dns_domains: []
+vpn_home_gateway_macs: "{{ tailnet_home_gateway_macs | default([]) }}"
+# Bump the version and its sha512 together.
+vpn_aws_client_version: "5.3.1"
+vpn_aws_client_sha512: "dcb662f360c8475d5aad07983467a8be0617a19180d97229f7b2f49b66ec478cb40146aa66aa138229c77cd0d5ae1d7490612b51ce6b4d52d5922e206e746669"
+vpn_aws_client_url: "https://d20adtppz83p9s.cloudfront.net/GTK/{{ vpn_aws_client_version }}/awsvpnclient_amd64.deb"
+vpn_aws_openvpn_dir: "/opt/tess-vpn/aws-openvpn-{{ vpn_aws_client_version }}"
+vpn_lib_dir: /usr/local/lib/tess-vpn
+vpn_marker: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules/vpn"
+vpn_bindings: "{{ ansible_facts.env.HOME }}/.config/hypr/modules/vpn.lua"

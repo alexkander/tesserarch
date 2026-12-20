@@ -77,7 +77,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Backup | `tess backup`: what exists only on this machine (browser profiles, SSH, gnupg, the keyring, this desktop's settings, `Desktop`, `Documents`, `Pictures`, the local services' volumes and a bundle of the layer's clone) to a USB drive, encrypted with age, and back on a clean install (see below) | — |
 | Local secrets | `tess secrets`: a folder's secrets that no repository versions (`.env` files and others listed) carried to another machine in one file encrypted with age (see below) | — |
 | Compose key (module `compose_key`) | `Shift + Caps Lock`, as in Omarchy, then a sequence: `' e` gives `é`, `~ n` gives `ñ`, `m s` gives 😄 (Omarchy's emoji, in `~/.XCompose`). Fcitx5 reads the sequences for Wayland apps; Caps Lock alone stays Caps Lock | `Shift + Caps Lock` |
-| Tailnet (module `tailnet`) | the bar's shield, shown once the tailnet is joined, followed by `tailnet` while it is connected; its panel switches it on or off (see below) | `SUPER + SHIFT + T`; `Enter` switches |
+| Tailnet and VPN (modules `tailnet` and `vpn`) | the bar's shield, shown once the tailnet is joined or a VPN profile is registered, followed by the connected VPN's name and `tailnet` while each is connected; its panel: the tailnet on or off, and the registered OpenVPN profiles, AWS Client VPN's SAML ones included (see below) | `SUPER + SHIFT + V` opens it on the VPN profiles, `SUPER + SHIFT + T` on the tailnet; arrows or `j`/`k` move, `Enter` switches |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -155,6 +155,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Local secrets | `tess secrets`, with [age](https://age-encryption.org) | `secrets` | the list of files, `tess-secrets.yml`, holds no secret and can be committed |
 | Compose key | an XKB option of its own, `tess:shift_caps_compose`, added to the machine's `kb_options`, and [Fcitx5](https://fcitx-im.org) as the input method | `compose_key`, a module | an `~/.XCompose` it replaces stays beside it as a dated backup |
 | Tailnet | [Tailscale](https://tailscale.com), `tess tailnet`; `tailscale-routes` on every network change; the panel, [Quickshell](https://quickshell.org) | `tailnet`, a module; `bar` | the subnet routes go off behind the routers in `tailnet_home_gateway_macs` |
+| VPN | `tess vpn`; [NetworkManager](https://networkmanager.dev)'s OpenVPN plugin; for SAML profiles, the OpenVPN of [AWS Client VPN](https://aws.amazon.com/vpn/client-vpn-download/), pinned by version and checksum, as a system unit the user may start; `vpn-home-dns` on every network change; [systemd-resolved](https://systemd.io) | `vpn`, a module; `bar` | names resolve through systemd-resolved; the home domains in `vpn_home_dns_domains` stay on the home network's DNS even under a full-tunnel VPN |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -310,11 +311,12 @@ tess backup audit                   # what in ~, ~/.config and ~/.local no list 
   decides on its own in `backup_include_extra` or `backup_decided_extra`.
 - Without tess a backup opens with `age -d HOST-STAMP.tar.age | tar -xz`.
 
-## Tailnet
+## Tailnet and VPN
 
-The `tailnet` module (`tess module enable tailnet`) installs Tailscale and `tess tailnet`, which
-reports through `notify-send`. The panel behind the bar's shield, `SUPER + SHIFT + T`, connects and
-disconnects it, from the keyboard or the mouse. Once per machine, join the tailnet, which opens a
+The `tailnet` module (`tess module enable tailnet`) installs Tailscale and `tess tailnet`, and the
+`vpn` module (`tess module enable vpn`) `tess vpn`; both report through `notify-send`. The panel
+behind the bar's shield, `SUPER + SHIFT + T` or `SUPER + SHIFT + V`, connects and disconnects both,
+from the keyboard or the mouse, and shows only the modules installed. Once per machine, join the tailnet, which opens a
 login in the browser. Leave out `--accept-routes`: `tailscale-routes` sets it on every connect and
 network change, off at home, and joining with it routes the home network through the tailnet until
 then:
@@ -323,13 +325,27 @@ then:
 sudo tailscale up --operator=$USER --accept-dns
 ```
 
-The home network is this machine's to know: list its router's MAC in
-`~/.config/tesserarch/vars.yml`. Behind it the subnet routes go off; without it they are always on.
-On the home network, `sudo tailscale-routes gateways` prints the router's MAC:
+The VPN profiles are this machine's state, in `~/.config/tess-vpn/profiles.json`, which `tess
+backup` carries. Register each `.ovpn` by name; one with `auth-federate` (AWS Client VPN) logs in
+through the browser, `xdg-open` unless `--browser` names a command such as `'firefox -P work
+--new-tab'`:
+
+```bash
+tess vpn add <name> <file.ovpn> [--dns-domain DOMAIN]... [--full-tunnel] [--browser COMMAND]
+tess vpn list
+tess vpn remove <name>
+```
+
+The home network is this machine's to know: list its router's MAC and its domains in
+`~/.config/tesserarch/vars.yml`. Behind that router the tailnet's subnet routes go off, and the
+domains listed stay on the home network's DNS even under a full-tunnel VPN; without them the routes
+are always on. On the home network, `sudo tailscale-routes gateways` prints the router's MAC:
 
 ```yaml
 tailnet_home_gateway_macs:
   - aa:bb:cc:dd:ee:ff
+vpn_home_dns_domains:
+  - home.example.org
 ```
 
 ## Optional modules
@@ -360,6 +376,7 @@ on that machine, so a program or a configuration put there by other means stays.
 | `python` | uv and Poetry |
 | `rclone` | rclone, to copy and sync files with cloud storage and remote machines |
 | `tailnet` | Tailscale, `tess tailnet`, the subnet routes per network, and the bar's shield and panel |
+| `vpn` | the NetworkManager OpenVPN plugin, `tess vpn`, AWS Client VPN's SAML tunnels and the home DNS keeper; the bar's shield and panel |
 | `tmux` | tmux with Omarchy's keys and theme, sessions that survive a reboot, `tess tmux` and its binding |
 
 ## Future features
@@ -465,6 +482,7 @@ weather panel names it.
 | git | GPL-2.0-only |
 | age | BSD-3-Clause |
 | PyYAML | MIT |
+| NetworkManager-openvpn, AWS Client VPN's OpenVPN | GPL-2.0-or-later, GPL-2.0 |
 | Fcitx5 | LGPL-2.1-or-later |
 | udisks | GPL-2.0-or-later, LGPL-2.0-or-later |
 | GNOME Keyring | GPL-2.0-or-later, LGPL-2.1-or-later |

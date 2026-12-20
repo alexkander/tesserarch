@@ -1,0 +1,198 @@
+---
+- name: Create the directory of the modules installed here
+  ansible.builtin.file:
+    path: "{{ vpn_marker | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Mark the vpn module as installed here
+  ansible.builtin.copy:
+    dest: "{{ vpn_marker }}"
+    content: ""
+    force: false
+    mode: "0644"
+
+- name: Install the NetworkManager OpenVPN plugin, the notification sender and bsdtar, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [vpn]
+  vars:
+    packages_pacman_wanted: "{{ vpn_pacman }}"
+
+# The tunnels hand their DNS servers and routing domains to systemd-resolved, so names must resolve through it.
+- name: Start systemd-resolved at every boot
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    enabled: true
+    state: started
+  become: true
+
+- name: Send every lookup to systemd-resolved
+  ansible.builtin.file:
+    src: /run/systemd/resolve/stub-resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+  become: true
+  notify: Reload NetworkManager
+
+- name: Create the tess command directory
+  ansible.builtin.file:
+    path: "{{ vpn_tess_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Install tess vpn
+  ansible.builtin.copy:
+    src: vpn
+    dest: "{{ vpn_tess_dir }}/vpn"
+    mode: "0755"
+
+- name: Install the home DNS keeper
+  ansible.builtin.copy:
+    src: vpn-home-dns
+    dest: /usr/local/bin/vpn-home-dns
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Write the home router's MACs and the home domains
+  ansible.builtin.copy:
+    dest: /etc/vpn-home-dns.json
+    content: "{{ {'gateways': vpn_home_gateway_macs | map('lower') | list, 'domains': vpn_home_dns_domains} | to_nice_json }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+# NetworkManager runs only root-owned dispatcher scripts that no one else can write.
+- name: Run the home DNS keeper on every network change
+  ansible.builtin.copy:
+    dest: /etc/NetworkManager/dispatcher.d/60-vpn-home-dns
+    content: |
+      #!/bin/sh
+      exec /usr/local/bin/vpn-home-dns "$@"
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Look for AWS's OpenVPN at the pinned version
+  ansible.builtin.stat:
+    path: "{{ vpn_aws_openvpn_dir }}/acvc-openvpn"
+  register: vpn_aws_openvpn
+
+- name: Download the AWS VPN Client package
+  ansible.builtin.get_url:
+    url: "{{ vpn_aws_client_url }}"
+    dest: "/tmp/awsvpnclient-{{ vpn_aws_client_version }}.deb"
+    checksum: "sha512:{{ vpn_aws_client_sha512 }}"
+    mode: "0644"
+  when: not vpn_aws_openvpn.stat.exists
+
+- name: Create the directory for AWS's OpenVPN
+  ansible.builtin.file:
+    path: "{{ vpn_aws_openvpn_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Extract only AWS's OpenVPN from the package
+  ansible.builtin.shell: >-
+    set -o pipefail &&
+    bsdtar -xOf /tmp/awsvpnclient-{{ vpn_aws_client_version }}.deb data.tar.zst
+    | bsdtar -x -C {{ vpn_aws_openvpn_dir }} --no-same-owner --strip-components 6
+    ./opt/awsvpnclient/Service/Resources/openvpn
+  args:
+    executable: /bin/bash
+    creates: "{{ vpn_aws_openvpn_dir }}/acvc-openvpn"
+  become: true
+
+- name: Remove the downloaded package
+  ansible.builtin.file:
+    path: "/tmp/awsvpnclient-{{ vpn_aws_client_version }}.deb"
+    state: absent
+
+- name: Create the directory for the SAML helpers
+  ansible.builtin.file:
+    path: "{{ vpn_lib_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Install the AWS OpenVPN launcher
+  ansible.builtin.template:
+    src: aws-openvpn.j2
+    dest: "{{ vpn_lib_dir }}/aws-openvpn"
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Install the SAML tunnel helper and its DNS scripts
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ vpn_lib_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [saml-tunnel, dns-up, dns-down]
+  become: true
+
+- name: Install the SAML tunnel unit
+  ansible.builtin.template:
+    src: tess-vpn-saml@.service.j2
+    dest: /etc/systemd/system/tess-vpn-saml@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+  become: true
+
+- name: Let the desktop user start and stop the SAML tunnels
+  ansible.builtin.template:
+    src: 50-tess-vpn-saml.rules.j2
+    dest: /etc/polkit-1/rules.d/50-tess-vpn-saml.rules
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Ensure the user unit directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+    state: directory
+    mode: "0755"
+
+- name: Install the SAML login unit
+  ansible.builtin.template:
+    src: tess-vpn-saml-session@.service.j2
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/tess-vpn-saml-session@.service"
+    mode: "0644"
+  notify: Reload the user manager
+
+- name: Check whether the graphical session is running
+  ansible.builtin.command: systemctl --user is-active graphical-session.target  # noqa: command-instead-of-module
+  register: vpn_session
+  changed_when: false
+  failed_when: false
+
+- name: Create the directory of the modules' bindings
+  ansible.builtin.file:
+    path: "{{ vpn_bindings | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Add the VPN panel's binding
+  ansible.builtin.copy:
+    src: vpn.lua
+    dest: "{{ vpn_bindings }}"
+    mode: "0644"
+  notify: Reload the compositor

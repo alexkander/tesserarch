@@ -1,0 +1,11 @@
+[Unit]
+Description=tess vpn SAML tunnel %i
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=TESS_VPN_UID={{ ansible_facts.user_uid }}
+Environment=TESS_VPN_STATE=/run/tess-vpn-saml-%i
+RuntimeDirectory=tess-vpn-saml-%i
+RuntimeDirectoryMode=0755
+ExecStart={{ vpn_lib_dir }}/saml-tunnel run %i

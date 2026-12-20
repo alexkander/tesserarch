@@ -1,0 +1,8 @@
+polkit.addRule(function (action, subject) {
+    if (action.id === "org.freedesktop.systemd1.manage-units" &&
+        subject.user === "{{ ansible_facts.user_id }}" &&
+        /^tess-vpn-saml@[A-Za-z0-9._-]+\.service$/.test(action.lookup("unit")) &&
+        ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0) {
+        return polkit.Result.YES;
+    }
+});

@@ -1,0 +1,41 @@
+---
+- name: Remove the VPN panel's binding
+  ansible.builtin.file:
+    path: "{{ vpn_bindings }}"
+    state: absent
+  notify: Reload the compositor
+
+- name: Remove tess vpn and the SAML login unit
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ vpn_tess_dir }}/vpn"
+    - "{{ ansible_facts.env.HOME }}/.config/systemd/user/tess-vpn-saml-session@.service"
+
+- name: Remove the home DNS keeper, the SAML tunnels and AWS's OpenVPN
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/NetworkManager/dispatcher.d/60-vpn-home-dns
+    - /usr/local/bin/vpn-home-dns
+    - /etc/vpn-home-dns.json
+    - /etc/polkit-1/rules.d/50-tess-vpn-saml.rules
+    - /etc/systemd/system/tess-vpn-saml@.service
+    - "{{ vpn_lib_dir }}"
+    - "{{ vpn_aws_openvpn_dir | dirname }}"
+  become: true
+  notify: Reload systemd
+
+# The registered profiles stay in NetworkManager, so enabling the module again brings them back.
+- name: Remove the NetworkManager OpenVPN plugin
+  community.general.pacman:
+    name: networkmanager-openvpn
+    state: absent
+  become: true
+
+- name: Unmark the vpn module
+  ansible.builtin.file:
+    path: "{{ vpn_marker }}"
+    state: absent
