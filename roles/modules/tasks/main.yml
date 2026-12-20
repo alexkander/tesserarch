@@ -31,6 +31,14 @@
     mode: "0644"
   tags: [modules]
 
+# Without a modules.yml of its own, the machine has the layer's choice, which tess module starts from.
+- name: Record the modules this run keeps installed, for tess module
+  ansible.builtin.copy:
+    dest: "{{ modules_settings_dir }}/modules-chosen.json"
+    content: "{{ {'modules': modules | default([]), 'modules_off': modules_off | default([])} | to_nice_json }}\n"
+    mode: "0644"
+  tags: [modules]
+
 - name: List the modules on unless turned off, for tess module
   ansible.builtin.copy:
     dest: "{{ modules_settings_dir }}/modules-on-by-default.json"
