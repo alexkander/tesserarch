@@ -1,21 +1,5 @@
 ---
-- name: Restart systemd-resolved
-  ansible.builtin.systemd_service:
-    name: systemd-resolved
-    state: restarted
-  become: true
-
-# The systemd module has no try-restart, and a plain restart would start a socket-activated daemon nobody asked for.
-- name: Restart Docker if it runs  # noqa: command-instead-of-module
-  ansible.builtin.command: systemctl try-restart docker.service
-  changed_when: true
-  become: true
-
-- name: Say when the docker group takes effect
-  ansible.builtin.debug:
-    msg: "Log out and back in for docker to work without sudo."
-
 - name: Reload the compositor
-  ansible.builtin.command: "{{ docker_tess_dir }}/helpers/compositor reload"
+  ansible.builtin.command: "{{ sync_tess_dir }}/helpers/compositor reload"
   changed_when: true
   failed_when: false
