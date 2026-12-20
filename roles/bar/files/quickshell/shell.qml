@@ -1,4 +1,5 @@
 import QtQuick
+import Qt.labs.folderlistmodel
 import Quickshell
 
 ShellRoot {
@@ -17,6 +18,21 @@ ShellRoot {
 
   Compositor {
     id: compositor
+  }
+
+  Instantiator {
+    model: FolderListModel {
+      folder: Qt.resolvedUrl("plugins")
+      nameFilters: ["*.qml"]
+      showDirs: false
+    }
+
+    delegate: LazyLoader {
+      required property url fileUrl
+      source: fileUrl
+      // FolderListModel lists the parent folder when plugins/ is missing, and loading shell.qml there would loop.
+      active: fileUrl.toString().startsWith(Qt.resolvedUrl("plugins/"))
+    }
   }
 
   Wallpaper {
@@ -108,12 +124,6 @@ ShellRoot {
   Clipboard {
     theme: theme
     font: Qt.font({ family: "Liberation Mono", pixelSize: 14 })
-    compositor: compositor
-  }
-
-  Keyboard {
-    theme: theme
-    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
     compositor: compositor
   }
 

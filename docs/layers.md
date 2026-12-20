@@ -30,14 +30,12 @@ inventory/hosts.yml               one host, workstation, provisioning itself
 inventory/group_vars/all/main.yml your choices: modules, packages, overlays, starting values
 dotfiles/                         optional: an overlay copied over the base's dotfiles
 roles/                            optional: roles for what only you want
-qmk/                              optional: your QMK userspace, with your keymaps
 ```
 
 `bootstrap.sh` installs the base again on every run, so moving to a new release is one change to
 `version` in `requirements.yml`, then `./bootstrap.sh`. The playbook's host is named `workstation`,
 so the layer's inventory names it the same. The base finds the layer through the inventory:
-`tess module` runs the layer's `bootstrap.sh`, `tess update` names the layer's commit, and the `qmk`
-module reads `qmk/` beside it.
+`tess module` runs the layer's `bootstrap.sh` and `tess update` names the layer's commit.
 
 To try a change to the base before releasing it, run the layer against a local clone:
 
@@ -79,6 +77,11 @@ hyprland_bindings_extra:
 
 - **Commands.** An executable in the overlay's `.local/lib/tess/` becomes a `tess` subcommand of the
   same name: `dotfiles/.local/lib/tess/hello` runs as `tess hello`.
+- **Panels.** A QML file in the overlay's `.config/quickshell/plugins/` is loaded by the bar as one
+  more panel. Its root is a `Scope`; it reaches the base's components with `import ".."` and makes
+  its own `Theme {}` for the colours and `Compositor {}` for the screen and the compositor, and a
+  binding in `layer.lua` opens it through an `IpcHandler`. It follows the base's
+  [panel rules](rules/panels.md) like the base's own panels.
 - **Roles.** What needs more than a file (packages, files under `/etc`, a service) gets a role in
   the layer's `roles/`, run by a second play in `site.yml` and tagged with its name. It installs its
   packages through the base's `packages` role:
