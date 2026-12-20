@@ -5,6 +5,8 @@ layer pins a version, and a major version tells it the release needs something f
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-21
+
 - **Breaking:** the `qmk` module, `tess keyboard` and the keyboard layout panel leave the base. A
   layer that used them brings its own role and panel; `qmk_boards` does nothing any more.
 - The bar loads a layer's own panels from `~/.config/quickshell/plugins/`.
