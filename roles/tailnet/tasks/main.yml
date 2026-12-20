@@ -1,0 +1,22 @@
+---
+- name: Look for the tailnet module on this machine
+  ansible.builtin.stat:
+    path: "{{ tailnet_marker }}"
+  register: tailnet_installed
+  tags: [tailnet]
+
+- name: Install the tailnet module
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags: [tailnet]
+  when: "'tailnet' in modules | default([])"
+  tags: [tailnet]
+
+- name: Remove the tailnet module
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [tailnet]
+  when: "'tailnet' not in modules | default([]) and tailnet_installed.stat.exists"
+  tags: [tailnet]

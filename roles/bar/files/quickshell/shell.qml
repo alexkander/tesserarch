@@ -111,6 +111,13 @@ ShellRoot {
     compositor: compositor
   }
 
+  Tunnels {
+    id: tunnels
+    theme: theme
+    font: Qt.font({ family: "Liberation Mono", pixelSize: 13 })
+    compositor: compositor
+  }
+
   Recording {
     id: recording
   }
@@ -256,6 +263,45 @@ ShellRoot {
             verticalCenter: parent.verticalCenter
           }
           spacing: 14
+
+          Item {
+            id: shield
+            visible: tunnels.present
+            anchors.verticalCenter: parent.verticalCenter
+            width: shieldRow.implicitWidth
+            height: shieldRow.implicitHeight
+
+            Row {
+              id: shieldRow
+              spacing: 5
+
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                color: tunnels.active ? theme.accent : theme.foreground
+                opacity: tunnels.active ? 1 : 0.6
+                font.family: "Font Awesome 7 Free"
+                font.weight: Font.Black
+                font.pixelSize: 12
+                text: "\uf3ed"
+              }
+
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: tunnels.active
+                color: theme.accent
+                font: root.barFont
+                text: [tunnels.connectedVpn, tunnels.tailnet === "connected" ? "tailnet" : ""].filter(part => part).join(" · ")
+              }
+            }
+
+            MouseArea {
+              cursorShape: Qt.PointingHandCursor
+              anchors.fill: parent
+              anchors.margins: -4
+              hoverEnabled: true
+              onClicked: tunnels.toggle()
+            }
+          }
 
           Item {
             anchors.verticalCenter: parent.verticalCenter

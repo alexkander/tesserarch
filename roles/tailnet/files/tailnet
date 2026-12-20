@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Connect this machine to its tailnet, and disconnect it.
+
+    tess tailnet status           connected or not, and this node's 100.x address
+    tess tailnet up               tailscale up, keeping the settings it was joined with
+    tess tailnet down             tailscale down; the node stays logged in
+
+Both run as the user, which tailscaled allows once the user is its operator
+(`tailscale up --operator=$USER` when joining). Joining itself is a browser
+login the owner does once. `up` first sets the subnet routes for the network
+the machine is on, through tailscale-routes: off on the home LAN, on
+everywhere else.
+
+Stdlib only: python is on any machine Ansible can manage.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROUTES = "/usr/local/bin/tailscale-routes"
+JOIN_HINT = "Join it once with: sudo tailscale up --operator=$USER --accept-dns"
+
+
+class Failure(Exception):
+    pass
+
+
+def log(message):
+    print(f"tess tailnet: {message}", file=sys.stderr)
+
+
+def notify(headline, description="", urgent=False):
+    command = ["notify-send", "-a", "Tailnet", "-i", "network-vpn"]
+    if urgent:
+        command += ["-u", "critical"]
+    subprocess.run([*command, headline, *([description] if description else [])],
+                   capture_output=True)
+
+
+def tailscale(*args):
+    try:
+        done = subprocess.run(["tailscale", *args], capture_output=True, text=True)
+    except FileNotFoundError:
+        raise Failure("tailscale is not installed; enable the tailnet module: tess module enable tailnet") from None
+    if done.returncode != 0:
+        raise Failure((done.stderr or done.stdout).strip() or f"tailscale {args[0]} failed")
+    return done.stdout
+
+
+def state():
+    """tailscaled's backend state and this node's IPv4 address, if it has one."""
+    status = json.loads(tailscale("status", "--json"))
+    addresses = status.get("TailscaleIPs") or []
+    ipv4 = next((address for address in addresses if "." in address), "")
+    return status.get("BackendState", ""), ipv4
+
+
+def routes(verb):
+    """tailscale-routes' one-line answer, or why there is none."""
+    try:
+        done = subprocess.run([ROUTES, verb], capture_output=True, text=True)
+    except FileNotFoundError:
+        raise Failure("tailscale-routes is not installed; enable the tailnet module: tess module enable tailnet") from None
+    if done.returncode != 0:
+        raise Failure(done.stderr.strip() or f"tailscale-routes {verb} failed")
+    return done.stdout.strip()
+
+
+def up():
+    backend, _ = state()
+    if backend == "NeedsLogin":
+        notify("Tailnet: not joined", JOIN_HINT, urgent=True)
+        raise Failure(f"this node has not joined the tailnet. {JOIN_HINT}")
+    try:
+        # Before connecting, so the tailnet's DNS never runs a moment without
+        # the route to a DNS server on the home LAN away from home. Also when already
+        # connected: it is how a person corrects the routes by hand.
+        routes("apply")
+        if backend == "Running":
+            return
+        # No flags: tailscale up then only brings the node up, keeping every
+        # setting it was joined with. Naming any flag would make it demand all
+        # of them.
+        tailscale("up")
+    except Failure as failure:
+        notify("Tailnet failed", str(failure), urgent=True)
+        raise
+    _, ipv4 = state()
+    notify("Tailnet connected", ipv4)
+
+
+def down():
+    backend, _ = state()
+    if backend != "Running":
+        print("The tailnet is not connected.")
+        return
+    try:
+        tailscale("down")
+    except Failure as failure:
+        notify("Tailnet failed", str(failure), urgent=True)
+        raise
+    notify("Tailnet disconnected")
+
+
+def show_status():
+    backend, ipv4 = state()
+    try:
+        chosen = routes("check")
+    except Failure as failure:
+        chosen = str(failure)
+    if backend == "Running":
+        print(f"connected  {ipv4}  ({chosen})")
+    elif backend == "NeedsLogin":
+        print(f"not joined  {JOIN_HINT}")
+    else:
+        print(f"disconnected  ({chosen})")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="tess tailnet", description=__doc__.split("\n\n")[0],
+        formatter_class=argparse.RawDescriptionHelpFormatter, epilog="See README.md.")
+    verbs = parser.add_subparsers(dest="verb", required=True, metavar="VERB")
+    verbs.add_parser("status", help="connected or not, and this node's 100.x address")
+    verbs.add_parser("up", help="connect, keeping the settings the node was joined with")
+    verbs.add_parser("down", help="disconnect; the node stays logged in")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.verb == "status":
+            show_status()
+        elif args.verb == "up":
+            up()
+        elif args.verb == "down":
+            down()
+    except Failure as failure:
+        log(str(failure))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,6 @@
+---
+tailnet_pacman: [tailscale, libnotify]
+tailnet_home_gateway_macs: []
+tailnet_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
+tailnet_marker: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules/tailnet"
+tailnet_bindings: "{{ ansible_facts.env.HOME }}/.config/hypr/modules/tailnet.lua"

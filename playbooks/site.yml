@@ -89,6 +89,8 @@
       tags: [docker]
     - role: alexkander.tesserarch.rclone
       tags: [rclone]
+    - role: alexkander.tesserarch.tailnet
+      tags: [tailnet]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

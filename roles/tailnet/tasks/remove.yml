@@ -1,0 +1,48 @@
+---
+- name: Remove the tailnet panel's binding
+  ansible.builtin.file:
+    path: "{{ tailnet_bindings }}"
+    state: absent
+  notify: Reload the compositor
+
+- name: Remove tess tailnet
+  ansible.builtin.file:
+    path: "{{ tailnet_tess_dir }}/tailnet"
+    state: absent
+
+- name: Remove the route chooser, its configuration and its dispatcher hook
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/NetworkManager/dispatcher.d/60-tailscale-routes
+    - /usr/local/bin/tailscale-routes
+    - /etc/tailscale-routes
+  become: true
+
+- name: Check whether Tailscale is installed
+  ansible.builtin.command: pacman -Q tailscale
+  register: tailnet_present
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Stop tailscaled
+  ansible.builtin.systemd_service:
+    name: tailscaled
+    enabled: false
+    state: stopped
+  become: true
+  when: tailnet_present.rc == 0
+
+# The node's identity in /var/lib/tailscale stays, so enabling the module again rejoins as the same machine.
+- name: Remove Tailscale
+  community.general.pacman:
+    name: tailscale
+    state: absent
+  become: true
+
+- name: Unmark the tailnet module
+  ansible.builtin.file:
+    path: "{{ tailnet_marker }}"
+    state: absent

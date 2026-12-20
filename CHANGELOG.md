@@ -42,6 +42,8 @@ layer pins a version, and a major version tells it the release needs something f
 - `tess backup`: this machine's own state to a USB drive, encrypted with age, and back.
 - `tess secrets`: a folder's unversioned secrets carried to another machine, encrypted with age.
 - The `tmux` module: tmux with sessions that survive a reboot, and `tess tmux`.
+- The `tailnet` module: Tailscale with its subnet routes off on the home network, `tess tailnet`
+  and the bar's shield and panel.
 - The `compose_key` module: `Shift + Caps Lock` as Compose, with Omarchy's emoji sequences.
 - The `mise` module: mise, its shims on the `PATH`, and the tools a layer lists.
 - Developer tool modules: `python`, `ansible`, `kubernetes`, `opentofu`, `opencode` and `rclone`.

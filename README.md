@@ -77,6 +77,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Backup | `tess backup`: what exists only on this machine (browser profiles, SSH, gnupg, the keyring, this desktop's settings, `Desktop`, `Documents`, `Pictures`, the local services' volumes and a bundle of the layer's clone) to a USB drive, encrypted with age, and back on a clean install (see below) | — |
 | Local secrets | `tess secrets`: a folder's secrets that no repository versions (`.env` files and others listed) carried to another machine in one file encrypted with age (see below) | — |
 | Compose key (module `compose_key`) | `Shift + Caps Lock`, as in Omarchy, then a sequence: `' e` gives `é`, `~ n` gives `ñ`, `m s` gives 😄 (Omarchy's emoji, in `~/.XCompose`). Fcitx5 reads the sequences for Wayland apps; Caps Lock alone stays Caps Lock | `Shift + Caps Lock` |
+| Tailnet (module `tailnet`) | the bar's shield, shown once the tailnet is joined, followed by `tailnet` while it is connected; its panel switches it on or off (see below) | `SUPER + SHIFT + T`; `Enter` switches |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -153,6 +154,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Backup | `tess backup`, with [age](https://age-encryption.org) and [udisks](https://github.com/storaged-project/udisks) to mount the drive | `backup` | a layer adds its apps' paths in `backup_include_extra` |
 | Local secrets | `tess secrets`, with [age](https://age-encryption.org) | `secrets` | the list of files, `tess-secrets.yml`, holds no secret and can be committed |
 | Compose key | an XKB option of its own, `tess:shift_caps_compose`, added to the machine's `kb_options`, and [Fcitx5](https://fcitx-im.org) as the input method | `compose_key`, a module | an `~/.XCompose` it replaces stays beside it as a dated backup |
+| Tailnet | [Tailscale](https://tailscale.com), `tess tailnet`; `tailscale-routes` on every network change; the panel, [Quickshell](https://quickshell.org) | `tailnet`, a module; `bar` | the subnet routes go off behind the routers in `tailnet_home_gateway_macs` |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -308,6 +310,28 @@ tess backup audit                   # what in ~, ~/.config and ~/.local no list 
   decides on its own in `backup_include_extra` or `backup_decided_extra`.
 - Without tess a backup opens with `age -d HOST-STAMP.tar.age | tar -xz`.
 
+## Tailnet
+
+The `tailnet` module (`tess module enable tailnet`) installs Tailscale and `tess tailnet`, which
+reports through `notify-send`. The panel behind the bar's shield, `SUPER + SHIFT + T`, connects and
+disconnects it, from the keyboard or the mouse. Once per machine, join the tailnet, which opens a
+login in the browser. Leave out `--accept-routes`: `tailscale-routes` sets it on every connect and
+network change, off at home, and joining with it routes the home network through the tailnet until
+then:
+
+```bash
+sudo tailscale up --operator=$USER --accept-dns
+```
+
+The home network is this machine's to know: list its router's MAC in
+`~/.config/tesserarch/vars.yml`. Behind it the subnet routes go off; without it they are always on.
+On the home network, `sudo tailscale-routes gateways` prints the router's MAC:
+
+```yaml
+tailnet_home_gateway_macs:
+  - aa:bb:cc:dd:ee:ff
+```
+
 ## Optional modules
 
 Some parts of the desktop are modules: a machine has them only after asking for them, and drops
@@ -335,6 +359,7 @@ on that machine, so a program or a configuration put there by other means stays.
 | `opentofu` | OpenTofu |
 | `python` | uv and Poetry |
 | `rclone` | rclone, to copy and sync files with cloud storage and remote machines |
+| `tailnet` | Tailscale, `tess tailnet`, the subnet routes per network, and the bar's shield and panel |
 | `tmux` | tmux with Omarchy's keys and theme, sessions that survive a reboot, `tess tmux` and its binding |
 
 ## Future features
@@ -466,7 +491,7 @@ weather panel names it.
 | tmux | ISC (BSD-style) |
 | kubectl, Helm, Flux, the Kubernetes Python client, Docker, Compose, Buildx | Apache-2.0 |
 | OpenTofu | MPL-2.0 |
-| opencode, Poetry, Freelens, rclone | MIT |
+| opencode, Poetry, Freelens, rclone, Tailscale | MIT |
 | uv | MIT or Apache-2.0 |
 | ansible-lint | GPL-3.0-or-later |
 | satty | MPL-2.0 |
