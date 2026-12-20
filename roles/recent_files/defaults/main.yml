@@ -1,0 +1,7 @@
+---
+recent_files_remember: true
+recent_files_settings:
+  remember-recent-files: "false"
+  recent-files-max-age: "0"
+recent_files_xbel: "{{ ansible_facts.env.HOME }}/.local/share/recently-used.xbel"
+recent_files_libreoffice_registry: /usr/lib/libreoffice/share/registry

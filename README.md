@@ -69,6 +69,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Copy and paste | the same keys in apps and terminals: Hyprland sends `Ctrl + C`/`V` to an app and `Ctrl + Shift + C`/`V` to a terminal | `SUPER + C` copy, `SUPER + V` paste, `SUPER + X` cut, `SUPER + A` select all |
 | System keyring | GNOME Keyring as the place apps keep their secrets (browsers' keys, VS Code's sign-ins), unlocked by the login password | — |
 | Git and SSH | git set for a linear history (`pull.rebase`, `merge.ff=only`, `main` first); `tess git identity` sets your name and email with the machine in parentheses, `tess ssh-key new <name>` one key per destination (see below) | — |
+| Recent files | kept by GTK apps and LibreOffice as usual; with `recent_files_remember: false` their lists are turned off and the recorded history removed | — |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -136,6 +137,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Hardware | the packages the detected devices need | `hardware` | see below |
 | System keyring | [GNOME Keyring](https://gitlab.gnome.org/GNOME/gnome-keyring) and [libsecret](https://gitlab.gnome.org/GNOME/libsecret) | `keyring` | opened by PAM at the login screen and on a text console; VS Code, where installed, is pointed at it |
 | Git and SSH | [git](https://git-scm.com), [OpenSSH](https://www.openssh.com), `tess git`, `tess ssh-key` | `git` | the identity and the keys are each machine's, never in a repository |
+| Recent files | gsettings' `org.gnome.desktop.privacy` and a LibreOffice registry file | `recent_files` | `true` gives the lists back their defaults and removes the LibreOffice file |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -265,6 +267,7 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `weather_location` | the place a new machine's weather starts at, as `{name: Lisbon, latitude: 38.72, longitude: -9.14}`; a machine that already has its own keeps it |
 | `bar_settings_extra` | the bar's settings merged over the base's `bar_settings`, as `{sysmon_gauges: false}` to hide the system monitor's gauges |
 | `git_settings_extra` | git settings merged over the base's `git_settings`, as `{core.editor: vim}` |
+| `recent_files_remember` | `false` turns off the recent-files lists of GTK apps and LibreOffice and removes the recorded history |
 | `greeter_autologin` | `true` logs the user into the desktop at boot, without the login screen |
 | `hyprland_settings_extra` | Hyprland settings merged over the base's `hyprland_settings`, as `{general: {gaps_out: 6}, input: {kb_layout: es}}`: only the keys named change |
 | `hyprland_bindings_extra` | keys for the base's bindings, by their description, as `{Close window: SUPER + Q}`; an empty string removes the binding |

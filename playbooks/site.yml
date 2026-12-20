@@ -61,6 +61,8 @@
       tags: [keyring]
     - role: alexkander.tesserarch.git
       tags: [git]
+    - role: alexkander.tesserarch.recent_files
+      tags: [recent_files]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:

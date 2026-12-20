@@ -1,0 +1,86 @@
+---
+- name: Check for the user's session bus
+  ansible.builtin.stat:
+    path: /run/user/{{ ansible_facts.user_uid }}/bus
+  register: recent_files_bus
+  tags: [recent_files]
+
+- name: Report that the recent-files settings were skipped
+  ansible.builtin.debug:
+    msg: There is no D-Bus session for this user, so the recent-files settings were left alone.
+  when: not recent_files_bus.stat.exists
+  tags: [recent_files]
+
+# Without the session bus gsettings writes to an in-memory backend and drops the change silently.
+- name: Set GTK's recently-used list
+  when: recent_files_bus.stat.exists
+  environment:
+    DBUS_SESSION_BUS_ADDRESS: unix:path=/run/user/{{ ansible_facts.user_uid }}/bus
+  tags: [recent_files]
+  block:
+    - name: Read the settings this machine changed
+      ansible.builtin.command: dconf read /org/gnome/desktop/privacy/{{ item.key }}
+      loop: "{{ recent_files_settings | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: recent_files_current
+      changed_when: false
+      check_mode: false
+
+    - name: Turn the list off
+      ansible.builtin.command: gsettings set org.gnome.desktop.privacy {{ item.item.key }} {{ item.item.value }}
+      loop: "{{ recent_files_current.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+      when: not recent_files_remember | bool and item.stdout != item.item.value
+      changed_when: true
+
+    - name: Give the list back its defaults
+      ansible.builtin.command: gsettings reset org.gnome.desktop.privacy {{ item.item.key }}
+      loop: "{{ recent_files_current.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+      when: recent_files_remember | bool and item.stdout | length > 0
+      changed_when: true
+
+# With the list off GTK still writes the file, empty, so only one that holds entries is removed.
+- name: Look for entries in the recently-used file
+  ansible.builtin.command: grep -q '<bookmark ' {{ recent_files_xbel }}
+  register: recent_files_entries
+  changed_when: false
+  failed_when: recent_files_entries.rc > 2
+  check_mode: false
+  when: not recent_files_remember | bool
+  tags: [recent_files]
+
+- name: Remove the recorded history
+  ansible.builtin.file:
+    path: "{{ recent_files_xbel }}"
+    state: absent
+  when: not recent_files_remember | bool and recent_files_entries.rc == 0
+  tags: [recent_files]
+
+- name: Check whether LibreOffice is installed
+  ansible.builtin.stat:
+    path: "{{ recent_files_libreoffice_registry }}"
+  register: recent_files_libreoffice
+  tags: [recent_files]
+
+- name: Set LibreOffice's recent documents
+  ansible.builtin.copy:
+    src: recent-files.xcd
+    dest: "{{ recent_files_libreoffice_registry }}/recent-files.xcd"
+    owner: root
+    group: root
+    mode: "0644"
+  when: recent_files_libreoffice.stat.isdir | default(false) and not recent_files_remember | bool
+  become: true
+  tags: [recent_files]
+
+- name: Give LibreOffice back its recent documents
+  ansible.builtin.file:
+    path: "{{ recent_files_libreoffice_registry }}/recent-files.xcd"
+    state: absent
+  when: recent_files_libreoffice.stat.isdir | default(false) and recent_files_remember | bool
+  become: true
+  tags: [recent_files]
