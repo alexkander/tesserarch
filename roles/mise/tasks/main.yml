@@ -1,0 +1,22 @@
+---
+- name: Look for the mise module on this machine
+  ansible.builtin.stat:
+    path: "{{ mise_marker }}"
+  register: mise_installed
+  tags: [mise]
+
+- name: Install the mise module
+  ansible.builtin.include_tasks:
+    file: install.yml
+    apply:
+      tags: [mise]
+  when: "'mise' in modules | default([])"
+  tags: [mise]
+
+- name: Remove the mise module
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [mise]
+  when: "'mise' not in modules | default([]) and mise_installed.stat.exists"
+  tags: [mise]

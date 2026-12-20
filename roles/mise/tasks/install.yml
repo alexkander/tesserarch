@@ -1,0 +1,58 @@
+---
+- name: Create the directory of the modules installed here
+  ansible.builtin.file:
+    path: "{{ mise_marker | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Mark the mise module as installed here
+  ansible.builtin.copy:
+    dest: "{{ mise_marker }}"
+    content: ""
+    force: false
+    mode: "0644"
+
+- name: Install mise, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [mise]
+  vars:
+    packages_pacman_wanted: "{{ mise_pacman }}"
+
+- name: Create the directories of the session's settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ mise_bindings | dirname }}"
+    - "{{ mise_profile | dirname }}"
+
+- name: Put mise's shims on the desktop's PATH
+  ansible.builtin.copy:
+    src: mise.lua
+    dest: "{{ mise_bindings }}"
+    mode: "0644"
+
+- name: Put mise's shims on a login shell's PATH
+  ansible.builtin.copy:
+    src: mise.sh
+    dest: "{{ mise_profile }}"
+    mode: "0644"
+
+- name: Check which mise tools are missing
+  ansible.builtin.command: "mise which {{ item }}"
+  register: mise_tools_present
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  loop: "{{ mise_tools + mise_tools_extra }}"
+
+- name: Install the missing mise tools
+  ansible.builtin.command: "mise use --global {{ item.item }}@latest"
+  changed_when: true
+  loop: "{{ mise_tools_present.results | selectattr('rc', 'ne', 0) | list }}"
+  loop_control:
+    label: "{{ item.item }}"

@@ -71,6 +71,7 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 | Git and SSH | git set for a linear history (`pull.rebase`, `merge.ff=only`, `main` first); `tess git identity` sets your name and email with the machine in parentheses, `tess ssh-key new <name>` one key per destination (see below) | — |
 | Recent files | kept by GTK apps and LibreOffice as usual; with `recent_files_remember: false` their lists are turned off and the recorded history removed | — |
 | Tmux (module `tmux`) | Omarchy's tmux keys and theme (prefix `Ctrl + Space`); sessions saved every 5 minutes by tmux-resurrect and continuum and restored when tmux starts, Claude Code as `claude --continue`; `tess tmux` attaches to the last used session, after a reboot once the restore is done | `SUPER + ALT + RETURN` |
+| Runtimes (module `mise`) | [mise](https://mise.jdx.dev) for per-user runtimes and tools, such as Node or pnpm, its shims on the desktop's and a login shell's `PATH`, and the tools a layer lists in `mise_tools` installed at their latest version; the updates panel lists and updates them | — |
 | Theme | Catppuccin (dark), with Catppuccin Latte as its light counterpart: Hyprland's borders and tabs, Alacritty, and the dark or light mode GTK and GNOME apps follow | — |
 | Restore points | snapper on `/`, bootable from Limine's menu | — |
 | Packages | official Arch packages with pacman, and AUR packages built with yay, which the bootstrap builds itself the first time one is needed | — |
@@ -141,6 +142,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Recent files | gsettings' `org.gnome.desktop.privacy` and a LibreOffice registry file | `recent_files` | `true` gives the lists back their defaults and removes the LibreOffice file |
 | Optional modules | `tess module` | `modules` | the machine's choice in `~/.config/tesserarch/modules.yml`; a module's bindings in `~/.config/hypr/modules/` |
 | Tmux | [tmux](https://github.com/tmux/tmux), with [tpm](https://github.com/tmux-plugins/tpm), [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect) and [tmux-continuum](https://github.com/tmux-plugins/tmux-continuum) at pinned versions | `tmux`, a module | the saved sessions in `~/.local/share/tmux/resurrect` stay when the module is removed |
+| Runtimes | [mise](https://mise.jdx.dev) | `mise`, a module | the tools stay in `~/.local/share/mise` and `~/.config/mise` when the module is removed; a module's login-shell settings go in `~/.config/tesserarch/profile.d/` |
 | Provisioning | [Ansible](https://www.ansible.com) | — | the collection `alexkander.tesserarch`, run by `bootstrap.sh` from this repository or from a layer |
 
 The `hardware` role installs, from what it finds:
@@ -226,6 +228,7 @@ on that machine, so a program or a configuration put there by other means stays.
 
 | Module | What it adds |
 | --- | --- |
+| `mise` | mise, its shims on the `PATH` and the tools in `mise_tools` |
 | `tmux` | tmux with Omarchy's keys and theme, sessions that survive a reboot, `tess tmux` and its binding |
 
 ## Future features
@@ -292,6 +295,7 @@ A layer adds to the base through variables, so the base's own values stay as the
 | `git_settings_extra` | git settings merged over the base's `git_settings`, as `{core.editor: vim}` |
 | `recent_files_remember` | `false` turns off the recent-files lists of GTK apps and LibreOffice and removes the recorded history |
 | `modules` | the optional modules a new machine has, as `[tmux]`; a machine's own `~/.config/tesserarch/modules.yml` wins |
+| `mise_tools`, `mise_tools_extra` | the tools the `mise` module installs with `mise use --global`, as `[node, pnpm]` |
 | `modules_available_extra` | modules the layer offers, by name with a one-line description |
 | `greeter_autologin` | `true` logs the user into the desktop at boot, without the login screen |
 | `hyprland_settings_extra` | Hyprland settings merged over the base's `hyprland_settings`, as `{general: {gaps_out: 6}, input: {kb_layout: es}}`: only the keys named change |
@@ -346,7 +350,7 @@ weather panel names it.
 | linux-firmware, the CPU microcode, nvidia-utils | their vendors' redistribution licences |
 | libnotify, qrencode | LGPL-2.1-or-later |
 | PipeWire | MIT, LGPL-2.1-or-later |
-| WirePlumber, brightnessctl, grim, slurp, wf-recorder, tpm, tmux-resurrect, tmux-continuum | MIT |
+| WirePlumber, brightnessctl, grim, slurp, wf-recorder, tpm, tmux-resurrect, tmux-continuum, mise | MIT |
 | tmux | ISC (BSD-style) |
 | satty | MPL-2.0 |
 | playerctl | LGPL-3.0-only |

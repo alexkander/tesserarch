@@ -40,3 +40,4 @@ layer pins a version, and a major version tells it the release needs something f
 - `recent_files_remember: false` turns off the recent-files history of GTK apps and LibreOffice.
 - Optional modules: `tess module` adds or removes one, and each machine keeps its own choice.
 - The `tmux` module: tmux with sessions that survive a reboot, and `tess tmux`.
+- The `mise` module: mise, its shims on the `PATH`, and the tools a layer lists.

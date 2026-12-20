@@ -1,0 +1,7 @@
+---
+mise_pacman: [mise]
+mise_tools: []
+mise_tools_extra: []
+mise_marker: "{{ ansible_facts.env.XDG_STATE_HOME | default(ansible_facts.env.HOME ~ '/.local/state', true) }}/tesserarch/modules/mise"
+mise_bindings: "{{ ansible_facts.env.HOME }}/.config/hypr/modules/mise.lua"
+mise_profile: "{{ ansible_facts.env.XDG_CONFIG_HOME | default(ansible_facts.env.HOME ~ '/.config', true) }}/tesserarch/profile.d/mise.sh"

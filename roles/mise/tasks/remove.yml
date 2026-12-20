@@ -1,0 +1,20 @@
+---
+- name: Take mise's shims off the PATH
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ mise_bindings }}"
+    - "{{ mise_profile }}"
+
+- name: Remove mise
+  community.general.pacman:
+    name: "{{ mise_pacman }}"
+    state: absent
+    extra_args: --recursive
+  become: true
+
+- name: Unmark the mise module
+  ansible.builtin.file:
+    path: "{{ mise_marker }}"
+    state: absent

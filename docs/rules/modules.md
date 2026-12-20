@@ -22,5 +22,8 @@ packages, files, services and bindings. Everything else is in every machine.
   `modules_available_extra`.
 - **Its bindings go in their own file**, `~/.config/hypr/modules/<name>.lua`, which `hyprland.lua`
   loads with `bind` and `mainMod` as arguments, and which `remove.yml` deletes.
+- **Its login-shell settings go in their own file**, `~/.config/tesserarch/profile.d/<name>.sh`,
+  which `~/.bash_profile` reads; what the desktop's environment needs goes in its Lua file with
+  `hl.env`, as the login screen starts Hyprland without a login shell.
 - **Off unless asked for.** A layer lists its modules in `modules`; a machine's
   `~/.config/tesserarch/modules.yml`, written by `tess module enable` and `disable`, wins over it.

@@ -67,6 +67,8 @@
       tags: [recent_files]
     - role: alexkander.tesserarch.tmux
       tags: [tmux]
+    - role: alexkander.tesserarch.mise
+      tags: [mise]
     - role: alexkander.tesserarch.bar
       tags: [bar]
   post_tasks:
