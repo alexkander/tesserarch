@@ -1,5 +1,0 @@
----
-- name: Reload the compositor
-  ansible.builtin.command: "{{ aws_tess | dirname }}/helpers/compositor reload"
-  changed_when: true
-  failed_when: false

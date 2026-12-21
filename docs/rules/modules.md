@@ -23,8 +23,10 @@ packages, files, services and bindings. Everything else is in every machine.
   in `roles/modules/defaults/main.yml`; `tess module list` shows them. A layer offers its own in
   `modules_available_extra`.
 - **Its bindings go in their own file**, `~/.config/hypr/modules/<name>.lua`, which `hyprland.lua`
-  loads with `bind`, `mainMod` and the settings (`settings.kb_options`) as arguments, and which `remove.yml` deletes. Writing or deleting
-  it notifies a handler that runs `~/.local/lib/tess/helpers/compositor reload`.
+  loads with `bind`, `mainMod` and the settings (`settings.kb_options`) as arguments, and which
+  `remove.yml` deletes. Writing or deleting it notifies `Reload the compositor`, the `hyprland`
+  role's handler, which every role of the desktop play reaches; a layer's role, in a play of its
+  own, brings its own copy.
 - **Its login-shell settings go in their own file**, `~/.config/tesserarch/profile.d/<name>.sh`,
   which `~/.bash_profile` reads; what the desktop's environment needs goes in its Lua file with
   `hl.env`, as the login screen starts Hyprland without a login shell.

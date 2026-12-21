@@ -1,0 +1,6 @@
+---
+# Every role of the desktop play notifies this one; failing is fine outside a session.
+- name: Reload the compositor
+  ansible.builtin.command: "{{ hyprland_tess_helpers_dir }}/compositor reload"
+  changed_when: true
+  failed_when: false

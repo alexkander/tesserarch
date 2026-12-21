@@ -14,8 +14,3 @@
 - name: Say when the docker group takes effect
   ansible.builtin.debug:
     msg: "Log out and back in for docker to work without sudo."
-
-- name: Reload the compositor
-  ansible.builtin.command: "{{ docker_tess_dir }}/helpers/compositor reload"
-  changed_when: true
-  failed_when: false
