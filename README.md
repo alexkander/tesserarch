@@ -38,6 +38,41 @@ Settings for one machine alone go in `~/.config/tesserarch/vars.yml`, outside ev
 `bootstrap.sh` passes it to every run. To keep your own choices in a repository rather than on each
 machine, make a layer ([docs/layers.md](docs/layers.md)).
 
+### Requirements
+
+- Arch Linux, with the root filesystem on Btrfs in archinstall's default subvolumes (`@`, `@home`,
+  `@log`, `@pkg`) and the Limine boot loader. A run checks both first and stops, changing nothing,
+  when either is missing: the restore points are Btrfs snapshots booted from Limine.
+- An everyday user with sudo; `bootstrap.sh` asks for its password once per run, unless sudo needs
+  none.
+- A network connection: everything comes from Arch's repositories, the AUR and a few pinned
+  downloads. The first run builds several AUR packages and takes a while.
+- Optional: disk encryption (LUKS) and an NVIDIA GPU are detected and handled; neither is needed.
+
+`tess`, once a run has finished, lists the commands the roles installed; `tess <name> --help`
+explains each.
+
+### What it changes on your machine
+
+The first run upgrades the whole system (`pacman -Syu`) before installing Ansible. After that a run
+changes, outside your home:
+
+| Where | What |
+| --- | --- |
+| Boot | `/etc/mkinitcpio.conf` hooks (Plymouth, snapshots), `/etc/kernel/cmdline` (`quiet splash`), Limine's entries with the snapshots, the Plymouth theme |
+| Login | greetd with ReGreet replaces the console login on tty1; GNOME Keyring added to `/etc/pam.d/` so the login unlocks it |
+| Snapshots | snapper's `root` configuration, its timers, and a pre/post pair around every pacman transaction and every run |
+| Privileges | `/etc/sudoers.d/` and udev rules for the battery charge limit where there is a battery; a passwordless pacman grant only while AUR packages build |
+| Network | ufw on, refusing incoming connections; NetworkManager; with the modules, Tailscale, OpenVPN, NFS and Docker settings under `/etc` |
+| Packages | everything the roles choose, from Arch and the AUR |
+
+And in your home: the dotfiles under `~/.config` and `~/.local` (a file that differed is kept
+beside it with a dated name), `git config --global` settings (`pull.rebase`, `merge.ff only`,
+`init.defaultBranch main`, `core.editor nano`, and an identity if a layer suggests one), and the
+state of `tess` in `~/.local/state`.
+
+`./bootstrap.sh --check --diff` shows what a run would change without changing it.
+
 ## What it sets up today
 
 | Piece | Choice | Key |
@@ -469,6 +504,25 @@ Every snapshot is an entry under *Snapshots* in Limine's boot menu, with the ker
 with (limine-snapper-sync). To go back: boot the snapshot, check it works, then run
 `limine-snapper-restore`, or accept the notification it shows. `snapper -c root list` lists them;
 `limine-snapper-list` shows those in the boot menu.
+
+## Updating, failed runs and removing it
+
+**Updating.** `tess update run`, or the updates panel, upgrades the packages, the AUR ones and mise's
+tools; it does not touch tesserarch. tesserarch itself moves on with `git pull` and `./bootstrap.sh`
+in its clone, or, with a layer, with a new `version` in the layer's `requirements.yml`. Read the
+[CHANGELOG](CHANGELOG.md) first: an entry marked **Breaking** says what to do.
+
+**When a run fails.** Run it again: every role is safe to repeat. `./bootstrap.sh --tags <role>`
+runs one role, `-vvv` shows every step, and `--check --diff` shows what it would do. A run that
+stopped leaves its `site.yml` pre snapshot unpaired; `snapper -c root list` shows it, and booting it
+from Limine goes back to before the run. An AUR package whose own tests fail builds with its name in
+`packages_aur_nocheck`.
+
+**Removing it.** There is no uninstaller. `tess module disable <name>` removes a module. A snapshot
+from before the first run, booted from Limine and made permanent with `limine-snapper-restore`,
+takes `/` back to before tesserarch; `/home` is not in the snapshots, so the dotfiles stay, each
+replaced one beside its dated copy. By hand: `systemctl disable greetd` for the console login, the `pam_gnome_keyring.so` lines in `/etc/pam.d/`, the files in
+`/etc/sudoers.d/` named above, `ufw disable`, and the packages with `pacman -Rns`.
 
 ## Boot and login screen
 
