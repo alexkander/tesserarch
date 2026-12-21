@@ -5,6 +5,27 @@ layer pins a version, and a major version tells it the release needs something f
 
 ## Unreleased
 
+## 0.2.2 - 2026-12-21
+
+- **A firewall**, the new core `firewall` role: ufw refuses incoming connections unless a rule lets
+  them in. The `sync` module opens Syncthing's ports, SSH stays reachable where sshd is enabled, and
+  `firewall_allowed` opens a machine's own.
+- Docker publishes containers' ports on `127.0.0.1` unless a compose file names another address.
+- The AUR builds' passwordless pacman grant cannot outlive its run: a run removes a leftover one
+  first, and systemd-tmpfiles removes it at every boot.
+- NFS shares added from now on mount `nosuid,nodev`; `/etc/fstab` is replaced in one step.
+- The AWS VPN Client package is downloaded and extracted where only root can write.
+- `dns-up` passes on only addresses as the DNS servers a VPN pushes.
+- One-off rescue and debug words of a boot (`systemd.debug-shell`, `init=`, `rd.break`…) are left
+  out of new boot entries.
+- `tess` runs only commands inside its own directory.
+- Panels show names from outside (Bluetooth devices, Wi-Fi networks, places) as plain text, and the
+  news panel opens only `https` links.
+- `tess secrets restore` writes a secret with its final mode from the start, never through a link.
+- The test VM forwards its SSH port on localhost only.
+- `docs/thermal-tests.md` closes the RAPL energy counter again after a run.
+- `docs/layers.md` suggests pinning the base by commit.
+
 ## 0.2.1 - 2026-12-21
 
 - A machine without an NVIDIA GPU no longer stops at the `hardware` role.
