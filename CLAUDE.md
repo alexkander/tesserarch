@@ -18,5 +18,7 @@ work reaches it, as the table says, and before calling that work done.
 | [docs/rules/panels.md](docs/rules/panels.md) | Adding or changing anything in Quickshell: the bar, a panel, a menu or a picker |
 | [docs/rules/comments.md](docs/rules/comments.md) | Adding or changing a comment in code or configuration |
 | [docs/rules/git.md](docs/rules/git.md) | Before every commit and every push |
+| [docs/rules/testing.md](docs/rules/testing.md) | Before calling any change done, and before running anything on the owner's machine |
+| [docs/rules/releases.md](docs/rules/releases.md) | Releasing a version, or moving a layer to one |
 | [docs/decisions.md](docs/decisions.md) | Before any design change: secrets, the bootstrap script, Ansible, layers, Arch, dotfiles |
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Copying anything from Omarchy itself (`/usr/share/omarchy`): list the file there |
