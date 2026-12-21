@@ -22,7 +22,7 @@ repositories; a new machine then clones it and runs its `bootstrap.sh` instead o
 ## What a layer holds
 
 ```
-requirements.yml                  the base, pinned by git tag
+requirements.yml                  the base, pinned by git tag or commit
 site.yml                          imports alexkander.tesserarch.site, or its three parts around the layer's roles
 bootstrap.sh                      installs Ansible and the pinned base, then runs site.yml
 ansible.cfg                       the inventory, and .collections/ as the place the base is installed
@@ -33,7 +33,9 @@ roles/                            optional: roles for what only you want
 ```
 
 `bootstrap.sh` installs the base again on every run, so moving to a new release is one change to
-`version` in `requirements.yml`, then `./bootstrap.sh`. The playbook's host is named `workstation`,
+`version` in `requirements.yml`, then `./bootstrap.sh`. A tag can be moved to another commit and
+what it points to runs as root, so a layer that wants the release it reviewed pins its commit
+instead: `git rev-parse vX.Y.Z^{}` in a clone of the base. The playbook's host is named `workstation`,
 so the layer's inventory names it the same. The base finds the layer through the inventory:
 `tess module` runs the layer's `bootstrap.sh` and `tess update` names the layer's commit.
 
