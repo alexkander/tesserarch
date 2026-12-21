@@ -44,7 +44,7 @@
     mode: "0644"
 
 - name: Check which mise tools are missing
-  ansible.builtin.command: "mise which {{ item }}"
+  ansible.builtin.command: "mise where {{ item }}"
   register: mise_tools_present
   changed_when: false
   failed_when: false
