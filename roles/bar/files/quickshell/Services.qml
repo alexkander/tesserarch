@@ -173,6 +173,7 @@ Scope {
   }
 
   component Label: Text {
+    textFormat: Text.PlainText
     color: services.theme.foreground
     font.family: services.font.family
     font.pixelSize: services.font.pixelSize

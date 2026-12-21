@@ -142,6 +142,7 @@ Scope {
   }
 
   component Glyph: Text {
+    textFormat: Text.PlainText
     color: bluetooth.theme.foreground
     font.family: bluetooth.iconFont
     font.weight: Font.Black
@@ -149,6 +150,7 @@ Scope {
   }
 
   component Label: Text {
+    textFormat: Text.PlainText
     color: bluetooth.theme.foreground
     font.family: bluetooth.font.family
     font.pixelSize: bluetooth.font.pixelSize
@@ -341,6 +343,7 @@ Scope {
               spacing: 12
 
               Text {
+                textFormat: Text.PlainText
                 color: bluetooth.powered ? bluetooth.theme.accent : bluetooth.theme.foreground
                 opacity: bluetooth.powered ? 1 : 0.5
                 font.family: bluetooth.brandFont

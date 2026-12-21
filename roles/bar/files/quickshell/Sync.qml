@@ -153,6 +153,7 @@ Scope {
   }
 
   component Glyph: Text {
+    textFormat: Text.PlainText
     color: sync.theme.foreground
     font.family: sync.iconFont
     font.weight: Font.Black
@@ -160,6 +161,7 @@ Scope {
   }
 
   component Label: Text {
+    textFormat: Text.PlainText
     color: sync.theme.foreground
     font.family: sync.font.family
     font.pixelSize: sync.font.pixelSize

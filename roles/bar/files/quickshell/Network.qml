@@ -270,6 +270,7 @@ Scope {
   }
 
   component Glyph: Text {
+    textFormat: Text.PlainText
     color: network.theme.foreground
     font.family: network.iconFont
     font.weight: Font.Black
@@ -277,6 +278,7 @@ Scope {
   }
 
   component Label: Text {
+    textFormat: Text.PlainText
     color: network.theme.foreground
     font.family: network.font.family
     font.pixelSize: network.font.pixelSize

@@ -181,6 +181,7 @@ Scope {
   }
 
   component Label: Text {
+    textFormat: Text.PlainText
     color: weather.theme.foreground
     font.family: weather.font.family
     font.pixelSize: weather.font.pixelSize
@@ -193,6 +194,7 @@ Scope {
   }
 
   component Glyph: Text {
+    textFormat: Text.PlainText
     color: weather.theme.foreground
     font.family: "Font Awesome 7 Free"
     font.weight: Font.Black
@@ -367,6 +369,7 @@ Scope {
                 }
 
                 Text {
+                  textFormat: Text.PlainText
                   anchors.verticalCenter: parent.verticalCenter
                   visible: !input.text
                   color: weather.theme.foreground
