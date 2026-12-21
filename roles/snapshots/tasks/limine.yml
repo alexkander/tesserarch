@@ -23,12 +23,25 @@
     mode: "0644"
   become: true
   vars:
-    snapshots_running: "{{ snapshots_proc_cmdline.stdout.split() }}"
+    snapshots_running: >-
+      {{ snapshots_proc_cmdline.stdout.split()
+         | reject('match', '^(' ~ snapshots_cmdline_one_off | join('|') ~ ')$') | list }}
     snapshots_pending: >-
       {{ (snapshots_kept_cmdline.content | default('') | b64decode).split()
          | select('in', snapshots_cmdline_kept) | reject('in', snapshots_running) | list }}
   when: "'rootflags=subvol=@ ' in snapshots_proc_cmdline.stdout ~ ' '"
   notify: Rebuild the Limine boot entries
+
+- name: Say which words of this boot's command line were left out of new boot entries
+  ansible.builtin.debug:
+    msg: >-
+      This boot ran with {{ snapshots_dropped | join(' ') }}, which open a root shell or change what
+      boots; they were left out of /etc/kernel/cmdline, so only this boot had them.
+  vars:
+    snapshots_dropped: >-
+      {{ snapshots_proc_cmdline.stdout.split()
+         | select('match', '^(' ~ snapshots_cmdline_one_off | join('|') ~ ')$') | list }}
+  when: snapshots_dropped | length > 0
 
 - name: Read the initramfs hooks
   ansible.builtin.command: grep -E '^HOOKS=' /etc/mkinitcpio.conf

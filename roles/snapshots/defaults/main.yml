@@ -19,3 +19,14 @@ snapshots_archinstall_limine_conf: /boot/EFI/BOOT/limine.conf
 snapshots_run_noise:
   - /var/tmp/
   - /var/cache/boot/
+snapshots_cmdline_one_off:
+  - 'init=.*'
+  - 'rdinit=.*'
+  - 'systemd\.unit=.*'
+  - 'systemd\.debug[-_]shell(=.*)?'
+  - 'systemd\.confirm_spawn(=.*)?'
+  - 'rd\.break(=.*)?'
+  - 'rd\.shell(=.*)?'
+  - 'rd\.emergency=.*'
+  - 'rd\.debug'
+  - 'single|emergency|rescue|[1sS]'
