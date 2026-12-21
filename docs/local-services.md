@@ -62,6 +62,11 @@ Every port is bound to loopback only. The services join one bridge network, `loc
 reach each other by container name, so an admin tool finds its store once both are up; each is
 started on its own.
 
+The images are pulled from Docker Hub for local development, each under its own licence, and not
+all of them are open source: MongoDB is under the SSPL, Redis 8 under RSALv2, SSPL or AGPLv3 at the
+user's choice, and Redis Insight under its own licence. Using them on one's own machine is what
+those licences allow; offering them as a service to others is where they differ.
+
 ## Your own services
 
 `tess services add NAME --file compose.yml` copies the file to
