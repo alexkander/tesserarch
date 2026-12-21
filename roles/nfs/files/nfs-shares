@@ -14,7 +14,7 @@ MOUNTINFO = Path("/proc/self/mountinfo")
 UNIT_DIR = Path("/etc/systemd/system")
 MOUNT_ROOT = Path("/mnt")
 # Never soft: it has silently dropped writes on other clients of the same NAS.
-OPTIONS = ("nfsvers=4.2,proto=tcp,hard,timeo=600,retrans=5,rw,_netdev,nofail,noauto,"
+OPTIONS = ("nfsvers=4.2,proto=tcp,hard,timeo=600,retrans=5,rw,nosuid,nodev,_netdev,nofail,noauto,"
            "x-systemd.automount,x-systemd.idle-timeout=10min,x-systemd.mount-timeout=15s")
 # Without it, five quick failures (server off, no network) fail the automount for good.
 DROP_IN = "[Unit]\nStartLimitIntervalSec=0\n"
