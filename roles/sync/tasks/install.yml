@@ -47,16 +47,18 @@
   retries: 30
   delay: 1
   changed_when: false
+  when: not ansible_check_mode
 
 - name: Read whether anonymous usage reporting was answered
   ansible.builtin.command: syncthing cli config options uraccepted get
   register: sync_uraccepted
   changed_when: false
+  when: not ansible_check_mode
 
 # 0 means never asked, which makes the GUI ask; -1 declines.
 - name: Decline anonymous usage reporting
   ansible.builtin.command: syncthing cli config options uraccepted set -- -1
-  when: sync_uraccepted.stdout | trim == "0"
+  when: sync_uraccepted.stdout is defined and sync_uraccepted.stdout | trim == "0"
   changed_when: true
 
 - name: Create the tess command directory
@@ -75,10 +77,12 @@
   ansible.builtin.command: syncthing device-id
   register: sync_device_id
   changed_when: false
+  when: not ansible_check_mode
 
 - name: Report this device's ID
   ansible.builtin.debug:
     msg: "This device's Syncthing ID is {{ sync_device_id.stdout | trim }}; a peer must list it to share with it."
+  when: sync_device_id.stdout is defined
 
 - name: Create the directory of the modules' bindings
   ansible.builtin.file:
