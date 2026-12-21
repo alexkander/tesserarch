@@ -1,0 +1,66 @@
+---
+- name: Install ufw, with pacman
+  ansible.builtin.include_role:
+    name: alexkander.tesserarch.packages
+    tasks_from: pacman
+    apply:
+      tags: [firewall]
+  vars:
+    packages_pacman_wanted: "{{ firewall_pacman }}"
+  tags: [firewall]
+
+- name: Refuse what comes in unless a rule lets it
+  community.general.ufw:
+    direction: incoming
+    default: deny
+  become: true
+  tags: [firewall]
+
+- name: Let everything go out
+  community.general.ufw:
+    direction: outgoing
+    default: allow
+  become: true
+  tags: [firewall]
+
+- name: Check whether this machine serves SSH
+  ansible.builtin.systemd_service:
+    name: sshd.service
+  register: firewall_sshd
+  failed_when: false
+  check_mode: false
+  tags: [firewall]
+
+- name: Keep SSH reachable, with ufw's limit on repeated attempts
+  community.general.ufw:
+    rule: limit
+    port: ssh
+    proto: tcp
+  become: true
+  when: firewall_sshd.status.UnitFileState | default('') == 'enabled'
+  tags: [firewall]
+
+- name: Let in the ports this machine's settings open
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port | string }}"
+    proto: "{{ item.proto | default('any') }}"
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ firewall_allowed + firewall_allowed_extra }}"
+  loop_control:
+    label: "{{ item.port }}/{{ item.proto | default('any') }}"
+  become: true
+  tags: [firewall]
+
+- name: Turn the firewall on
+  community.general.ufw:
+    state: enabled
+  become: true
+  tags: [firewall]
+
+- name: Start the firewall at every boot
+  ansible.builtin.systemd_service:
+    name: ufw.service
+    enabled: true
+  become: true
+  tags: [firewall]

@@ -21,6 +21,12 @@
   vars:
     packages_pacman_wanted: "{{ sync_pacman }}"
 
+- name: Let other devices reach Syncthing through the firewall
+  community.general.ufw:
+    rule: allow
+    name: syncthing
+  become: true
+
 # Only without a configuration, so the device ID never changes; it also keeps Syncthing from creating ~/Sync.
 - name: Generate the device key and configuration
   ansible.builtin.command: syncthing generate --no-port-probing

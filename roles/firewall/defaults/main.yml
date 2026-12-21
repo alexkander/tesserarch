@@ -1,0 +1,4 @@
+---
+firewall_pacman: [ufw]
+firewall_allowed: []
+firewall_allowed_extra: []

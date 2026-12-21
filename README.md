@@ -108,6 +108,7 @@ Each piece of the desktop, the program behind it and the role that installs and 
 | Sound | [PipeWire](https://pipewire.org) with [WirePlumber](https://gitlab.freedesktop.org/pipewire/wireplumber), and its PulseAudio and ALSA sides | `audio` | started for every user at login |
 | Commands | `tess`, which runs `~/.local/lib/tess/<name>` as `tess <name>`; each role adds its own | `dotfiles` | `tess` alone lists them |
 | Network | [NetworkManager](https://networkmanager.dev), with [qrencode](https://fukuchi.org/works/qrencode/) and [speedtest-cli](https://github.com/sivel/speedtest-cli); the panel, [Quickshell](https://quickshell.org) | `network`, `bar` | `tess network` drives `nmcli` for the panel |
+| Firewall | [ufw](https://launchpad.net/ufw) | `firewall` | nothing comes in unless a rule lets it: `firewall_allowed` for this machine's ports, and the modules that need one (Syncthing) open theirs; `sudo ufw status` lists them. |
 | Battery and power | [UPower](https://upower.freedesktop.org) and [power-profiles-daemon](https://gitlab.freedesktop.org/upower/power-profiles-daemon); the panel, [Quickshell](https://quickshell.org) | `battery`, `bar` | the charge limit is `/usr/local/bin/battery-charge-limit`, owned by root, applied by udev whenever a battery appears; sudo lets the user run only its `apply` and `full` without a password. The thresholds are `battery_charge_start` and `battery_charge_stop` |
 | Bluetooth | [BlueZ](https://www.bluez.org); the panel, [Quickshell](https://quickshell.org) | `bluetooth`, `bar` | `tess bluetooth` (power, pair, connect, forget) or `bluetoothctl` from a terminal |
 | Weather | [Open-Meteo](https://open-meteo.com)'s forecast and geocoding, through `tess weather`; the panel, [Quickshell](https://quickshell.org) | `weather`, `bar` | the place is kept in `~/.config/tesserarch/weather.json`; refreshed every 15 minutes |
@@ -500,6 +501,7 @@ it can hold. A layer adds to the base through variables, so the base's own value
 | `packages_aur_nocheck` | AUR packages built without running their tests |
 | `packages_default_apps_extra` | the app that opens each file type, by its desktop file, as `{librewolf.desktop: [x-scheme-handler/http, x-scheme-handler/https, text/html]}` |
 | `dotfiles_overlay_dirs` | directories copied over the dotfiles, in order: a file at the same path replaces the base's |
+| `firewall_allowed` | ports to let in, as `{port: 8080, proto: tcp, comment: ...}`; `firewall_allowed_extra` adds to them |
 | `theme_name` | `catppuccin` (dark, the default) or `catppuccin-latte` (light) |
 | `theme_palette_extra` | colours changed over the theme's palette, as `{accent: "#f5a97f"}` |
 | `calendar_clock_zones`, `calendar_clock_pinned` | the clocks a new machine starts with, as `[{zone: Asia/Tokyo}, {zone: America/New_York, label: NYC}]`, and the zone shown in the bar; a machine that already has its own clocks keeps them |
@@ -612,6 +614,7 @@ weather panel names it.
 | satty | MPL-2.0 |
 | playerctl | LGPL-3.0-only |
 | NetworkManager | GPL-2.0-or-later, LGPL-2.1-or-later |
+| ufw | GPL-3.0-only |
 | speedtest-cli | Apache-2.0 |
 | UPower | GPL-2.0-or-later |
 | power-profiles-daemon | GPL-3.0-only |

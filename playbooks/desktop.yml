@@ -9,6 +9,8 @@
       tags: [packages]
     - role: alexkander.tesserarch.hardware
       tags: [hardware]
+    - role: alexkander.tesserarch.firewall
+      tags: [firewall]
     - role: alexkander.tesserarch.snapshots
       tags: [snapshots]
     - role: alexkander.tesserarch.dotfiles
