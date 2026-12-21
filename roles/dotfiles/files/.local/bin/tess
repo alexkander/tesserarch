@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 lib="$HOME/.local/lib/tess"
-if [[ $# -eq 0 || ! -x $lib/${1:-} || ! -f $lib/${1:-} ]]; then
+if [[ $# -eq 0 || $1 == */* || $1 == .* || ! -x $lib/$1 || ! -f $lib/$1 ]]; then
   names=$(find "$lib" -maxdepth 1 -type f -perm -u+x -printf '%f\n' | sort | paste -sd'|')
   echo "usage: tess $names <command> (tess <name> --help)" >&2
   exit 2
