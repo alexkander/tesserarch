@@ -24,7 +24,7 @@ Scope {
 
   readonly property int keep: 200
   readonly property string iconFont: "Font Awesome 7 Free"
-  readonly property string stateDir: Quickshell.env("HOME") + "/.local/state/quickshell"
+  readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/quickshell"
 
   function toggle() {
     open = !open

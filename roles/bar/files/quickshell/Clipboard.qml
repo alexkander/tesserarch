@@ -19,7 +19,7 @@ Scope {
 
   readonly property int keep: 300
   readonly property string tess: Quickshell.env("HOME") + "/.local/bin/tess"
-  readonly property string stateDir: Quickshell.env("HOME") + "/.local/state/quickshell"
+  readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/quickshell"
   readonly property var shown: {
     const needle = query.trim().toLowerCase()
     return history.filter(e => !needle || (e.type === "text" ? e.text.toLowerCase().includes(needle) : "image".includes(needle)))
