@@ -83,7 +83,7 @@ qemu_args() {
     -drive "if=pflash,format=raw,file=$nvram"
     -drive "file=$disk,if=none,id=hd0,discard=unmap"
     -device virtio-blk-pci,drive=hd0,bootindex=1
-    -netdev "user,id=net0,hostfwd=tcp::${ssh_port}-:22"
+    -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:${ssh_port}-:22"
     -device virtio-net,netdev=net0
     -device qemu-xhci
     -device usb-tablet
