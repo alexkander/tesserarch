@@ -98,6 +98,14 @@ def check_path(path):
         raise Failure(f"{path} is not under {MOUNT_ROOT}; use {MOUNT_ROOT}/<server>/<share>")
 
 
+def write_fstab(text):
+    # A crash half-way through a plain write leaves an fstab the next boot cannot mount from.
+    temporary = FSTAB.with_name(".fstab.nfs-shares")
+    temporary.write_text(text)
+    os.chmod(temporary, FSTAB.stat().st_mode & 0o7777)
+    temporary.replace(FSTAB)
+
+
 def add(source, path):
     require_root()
     if not SOURCE.match(source):
@@ -120,7 +128,7 @@ def add(source, path):
         os.chown(directory, 0, 0)
 
     text = FSTAB.read_text()
-    FSTAB.write_text(text + ("" if text.endswith("\n") else "\n") + f"{source} {path} nfs {OPTIONS} 0 0\n")
+    write_fstab(text + ("" if text.endswith("\n") else "\n") + f"{source} {path} nfs {OPTIONS} 0 0\n")
     name = unit(path)
     drop_in = UNIT_DIR / f"{name}.mount.d"
     drop_in.mkdir(mode=0o755, exist_ok=True)
@@ -139,8 +147,8 @@ def remove(path):
     name = unit(path)
     systemctl("stop", f"{name}.automount", f"{name}.mount", check=False)
     lines = FSTAB.read_text().splitlines(keepends=True)
-    FSTAB.write_text("".join(line for line in lines
-                             if line.lstrip().startswith("#") or line.split()[1:2] != [path]))
+    write_fstab("".join(line for line in lines
+                        if line.lstrip().startswith("#") or line.split()[1:2] != [path]))
     drop_in = UNIT_DIR / f"{name}.mount.d"
     (drop_in / "nfs-mounts.conf").unlink(missing_ok=True)
     if drop_in.exists():
