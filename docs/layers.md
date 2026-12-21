@@ -148,8 +148,9 @@ hyprland_bindings_extra:
 
 What differs from one machine to another stays on that machine, outside every repository:
 
-- `~/.config/tesserarch/vars.yml`: Ansible variables for this machine alone, such as its home
-  network for the `tailnet` and `vpn` modules; they win over the layer's.
+- `~/.config/tesserarch/vars.yml`: Ansible variables for this machine alone; they win over the
+  layer's. A home network (`tailnet_home_gateway_macs`, `vpn_home_dns_domains`) goes here when only
+  some machines use it, and in the layer when all of a person's machines share it.
 - `~/.config/tesserarch/modules.yml`: the modules this machine has, written by `tess module enable`
   and `disable`; without it, the layer's `modules` and `modules_off` decide.
 - `~/.config/hypr/local.lua`: Hyprland settings for this machine alone, loaded last.
