@@ -51,3 +51,21 @@
     msg: "Not on offer, so left alone: {{ modules | default([]) | difference(modules_available | combine(modules_available_extra)) | join(', ') }}"
   when: modules | default([]) | difference(modules_available | combine(modules_available_extra)) | length > 0
   tags: [modules]
+
+- name: Find the modules installed here
+  ansible.builtin.find:
+    paths: "{{ modules_state_dir }}"
+  register: modules_markers
+  tags: [modules]
+
+# A module the base or the layer stopped offering has no role left to remove it.
+- name: Warn about installed modules nothing offers any more
+  ansible.builtin.debug:
+    msg: >-
+      The {{ item }} module is installed here but neither tesserarch nor this layer offers it any more,
+      so nothing will remove it. The CHANGELOG entry of the release that dropped it says what it left
+      behind; delete those, then {{ modules_state_dir }}/{{ item }}.
+  loop: >-
+    {{ modules_markers.files | map(attribute='path') | map('basename')
+       | reject('in', (modules_available | combine(modules_available_extra)).keys() | list) | list }}
+  tags: [modules]

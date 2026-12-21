@@ -8,7 +8,11 @@ layer pins a version, and a major version tells it the release needs something f
 ## 0.2.0 - 2026-12-21
 
 - **Breaking:** the `qmk` module, `tess keyboard` and the keyboard layout panel leave the base. A
-  layer that used them brings its own role and panel; `qmk_boards` does nothing any more.
+  layer that used them brings its own role and panel; `qmk_boards` does nothing any more. On a machine
+  whose layer does not, the module stays installed: `~/qmk_firmware`, `~/.local/lib/tess/keyboard`,
+  `~/.config/hypr/modules/qmk.lua`, `~/.config/tesserarch/keyboards.json`, the QMK CLI settings
+  (`qmk config user.qmk_home=None user.overlay_dir=None`), keymap-drawer (`uv tool uninstall
+  keymap-drawer`) and the `qmk` package are left to remove by hand.
 - The bar loads a layer's own panels from `~/.config/quickshell/plugins/`.
 
 ## 0.1.1 - 2026-12-21
