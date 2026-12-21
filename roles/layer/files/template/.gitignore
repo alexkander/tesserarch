@@ -1,2 +1,9 @@
 .collections/
 .ansible/
+.env
+*.ovpn
+*.nmconnection
+*.pem
+*.key
+id_*
+!id_*.pub
