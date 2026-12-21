@@ -7,6 +7,7 @@ authors:
 description: A desktop built from scratch on plain Arch Linux with Hyprland and Quickshell, as an Ansible collection a personal layer builds on.
 license:
   - MIT
+  - CC-BY-4.0
 tags: [linux, archlinux, hyprland, quickshell, desktop, dotfiles]
 dependencies:
   community.general: ">=10.0.0"
