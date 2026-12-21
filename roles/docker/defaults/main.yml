@@ -5,6 +5,7 @@ docker_subvolume: "@docker"
 docker_bridge_ip: 172.17.0.1
 docker_daemon_settings:
   bip: "{{ docker_bridge_ip }}/16"
+  ip: 127.0.0.1
   dns:
     - "{{ docker_bridge_ip }}"
   log-driver: json-file
