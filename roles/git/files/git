@@ -4,13 +4,12 @@ import argparse
 import os
 import pwd
 import re
-import socket
 import subprocess
 import sys
 
-SUMMARY = "Set this machine's git identity: your name and email, with the machine in parentheses."
+SUMMARY = "Set this machine's git identity: your name and email."
 DETAILS = """\
-    tess git identity [--name NAME] [--email EMAIL] [--machine MACHINE] [--yes]
+    tess git identity [--name NAME] [--email EMAIL] [--yes]
                                   ask for each value, offering one taken from the system;
                                   --yes takes the offers and the given values without asking
     tess git show                 the identity git uses now, here and by default
@@ -20,20 +19,14 @@ DETAILS = """\
     tess git rule list            the rules, with the identity each gives
     tess git rule remove PREFIX   drop a rule and its identity file
 
-user.name becomes "NAME (MACHINE)", so the history shows which machine each commit
-came from. MACHINE defaults to <os>-<model>: ID in /etc/os-release, and the last word
-of the first useful DMI field (product_version, product_family, product_name), or the
-hostname. Both go to ~/.gitconfig; nothing is kept in the repository.
+Both go to ~/.gitconfig; nothing is kept in the repository. A name that still ends in
+"(MACHINE)", as earlier versions wrote it, is offered without that part.
 
 A rule is an includeIf on hasconfig:remote.*.url in ~/.gitconfig, pointing at a file under
 ~/.config/git/identities. It applies to a clone once it has a matching remote, whatever its
-folder; a clone without one keeps the default identity. A rule's NAME gets the same machine
-suffix as the default name. Rules are kept after [user], or the default would win.
+folder; a clone without one keeps the default identity. Rules are kept after [user], or the
+default would win.
 """
-DMI = "/sys/class/dmi/id"
-DMI_FIELDS = ("product_version", "product_family", "product_name")
-DMI_PLACEHOLDERS = {"", "none", "to be filled by o.e.m.", "system version", "default string", "not specified",
-                    "not applicable"}
 SUFFIX = re.compile(r"\s*\(([^()]*)\)$")
 IDENTITIES = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "git/identities")
 CONDITION = "hasconfig:remote.*.url:"
@@ -44,13 +37,6 @@ def git_get(key):
     return result.stdout.strip() or None
 
 
-def read(path):
-    try:
-        return open(path).read().strip()
-    except OSError:
-        return ""
-
-
 def git_local(key):
     result = subprocess.run(["git", "config", "--get", key], capture_output=True, text=True)
     return result.stdout.strip() or None
@@ -58,22 +44,6 @@ def git_local(key):
 
 def git_global(*args):
     subprocess.run(["git", "config", "--global", *args], check=True)
-
-
-def os_id():
-    for line in read("/etc/os-release").splitlines():
-        key, _, value = line.partition("=")
-        if key == "ID":
-            return value.strip('"')
-    return "linux"
-
-
-def model():
-    for field in DMI_FIELDS:
-        value = read(f"{DMI}/{field}")
-        if value.lower() not in DMI_PLACEHOLDERS:
-            return value.split()[-1]
-    return socket.gethostname().split(".")[0]
 
 
 def default_name():
@@ -96,14 +66,12 @@ def ask(label, offer, given, quiet):
 def identity(args):
     name = ask("Name", default_name(), args.name, args.yes)
     email = ask("Email", git_get("user.email"), args.email, args.yes)
-    machine = ask("Machine", f"{os_id()}-{model()}", args.machine, args.yes)
-    if not name or not email or not machine:
-        sys.exit("tess git: name, email and machine are all needed; pass --email when there is no terminal")
-    full = f"{name} ({machine})"
-    git_global("user.name", full)
+    if not name or not email:
+        sys.exit("tess git: name and email are both needed; pass --email when there is no terminal")
+    git_global("user.name", name)
     git_global("user.email", email)
     keep_rules_last()
-    print(f"git identity: {full} <{email}>")
+    print(f"git identity: {name} <{email}>")
 
 
 def show(args):
@@ -150,9 +118,7 @@ def rule_add(args):
         os.remove(path)
     subprocess.run(["git", "config", "--file", path, "user.email", args.email], check=True)
     if args.name:
-        default = SUFFIX.search(git_get("user.name") or "")
-        machine = default.group(1) if default else f"{os_id()}-{model()}"
-        subprocess.run(["git", "config", "--file", path, "user.name", f"{args.name} ({machine})"], check=True)
+        subprocess.run(["git", "config", "--file", path, "user.name", args.name], check=True)
     if all(p != pattern for p, _ in rules()):
         git_global("--add", f"includeIf.{CONDITION}{pattern}.path", path)
     keep_rules_last()
@@ -191,7 +157,6 @@ def main():
     verb = verbs.add_parser("identity", help="ask for and set the identity")
     verb.add_argument("--name")
     verb.add_argument("--email")
-    verb.add_argument("--machine")
     verb.add_argument("--yes", action="store_true")
     verbs.add_parser("show", help="the identity git uses now")
     rule = verbs.add_parser("rule", help="another identity for remotes starting with a prefix")

@@ -106,7 +106,7 @@ state of `tess` in `~/.local/state`.
 | Window groups | windows stacked as tabs in one tile | `SUPER + G` groups or ungroups; `SUPER + ALT` + arrow moves the window into the group on that side |
 | Copy and paste | the same keys in apps and terminals: Hyprland sends `Ctrl + C`/`V` to an app and `Ctrl + Shift + C`/`V` to a terminal | `SUPER + C` copy, `SUPER + V` paste, `SUPER + X` cut, `SUPER + A` select all |
 | System keyring | GNOME Keyring as the place apps keep their secrets (browsers' keys, VS Code's sign-ins), unlocked by the login password | — |
-| Git and SSH | git set for a linear history (`pull.rebase`, `merge.ff=only`, `main` first); `tess git identity` sets your name and email with the machine in parentheses, `tess ssh-key new <name>` one key per destination (see below) | — |
+| Git and SSH | git set for a linear history (`pull.rebase`, `merge.ff=only`, `main` first); `tess git identity` sets your name and email, `tess ssh-key new <name>` one key per destination (see below) | — |
 | File manager | Nautilus, opening folders, with hidden files shown, in its file chooser too, and the thumbnails of every image up to 256 MB, remote ones included | `SUPER + SHIFT + F` |
 | Recent files | kept by GTK apps and LibreOffice as usual; with `recent_files_remember: false` their lists are turned off and the recorded history removed | — |
 | Tmux (module `tmux`) | Omarchy's tmux keys and theme (prefix `Ctrl + Space`); sessions saved every 5 minutes by tmux-resurrect and continuum and restored when tmux starts, Claude Code as `claude --continue`; `tess tmux` attaches to the last used session, after a reboot once the restore is done | `SUPER + ALT + RETURN` |
@@ -236,15 +236,13 @@ commits sets `git config merge.ff true` in its own clone. Who you are is the mac
 a command that offers values from the system:
 
 ```bash
-tess git identity          # Name [from the user account], Email, Machine [<os>-<model>]
+tess git identity          # Name [from the user account], Email
 tess git show
 ```
 
-A layer's `git_identity` gives a new machine its first identity the same way, without asking.
-`user.name` becomes `Name (machine)`, so the history shows where each commit was made. The machine
-is `ID` from `/etc/os-release` and the last word of the first useful DMI field (`product_version`,
-then `product_family`, then `product_name`), or the hostname: `arch-13` on a laptop whose
-`product_version` is `Laptop 13`. The run says so at the end while git has no email.
+A layer's `git_identity` gives a new machine its first identity the same way, without asking. The
+run says so at the end while git has no email. A name that earlier versions wrote as
+`Name (machine)` is offered without the machine: `tess git identity --yes` drops it.
 
 Repositories of one organisation can use another identity, chosen by their remote rather than
 their folder:
