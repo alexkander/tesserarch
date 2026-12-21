@@ -5,6 +5,19 @@ layer pins a version, and a major version tells it the release needs something f
 
 ## Unreleased
 
+## 0.2.1 - 2026-12-21
+
+- A machine without an NVIDIA GPU no longer stops at the `hardware` role.
+- Turning the `aws` module off removes only the AWS CLI, not `libnotify`, which the base needs.
+- The Bluetooth panel works: its helper is installed, as `tess bluetooth`.
+- A layer's commands in `.local/lib/tess/` are executable, and replaced commands leave no
+  `tess.<pid>.<date>~` copies on the PATH.
+- `tess module` keeps the previous choice when the module's role fails, instead of leaving one every
+  later run stops on.
+- A run warns about installed modules that neither the base nor the layer offers any more.
+- The playbook comes in three parts, `begin`, `desktop` and `finish`, so a layer's own roles run
+  inside the run's snapshot pair; `site` still imports all three.
+
 ## 0.2.0 - 2026-12-21
 
 - **Breaking:** the `qmk` module, `tess keyboard` and the keyboard layout panel leave the base. A
