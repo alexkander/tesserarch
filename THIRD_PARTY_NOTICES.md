@@ -11,6 +11,7 @@
 | `roles/compose_key/files/xkb/`, `roles/compose_key/files/fcitx5/`, `roles/compose_key/files/*.service`, `roles/compose_key/files/fcitx.conf` | Omarchy's `Shift + Caps Lock` XKB option, renamed, its Fcitx5 settings, user unit, D-Bus activation and environment |
 | `roles/tmux/files/tmux.conf` | Omarchy's `tmux.conf`: its key bindings and theme, with the help popup changed and this repo's settings added at the end |
 | `roles/theme/vars/catppuccin.yml`, `roles/theme/vars/catppuccin-latte.yml` | The colour names and values of Omarchy's `catppuccin` and `catppuccin-latte` themes |
+| `roles/docker/defaults/main.yml`, `roles/docker/tasks/install.yml` | Omarchy's Docker daemon settings (bridge, DNS, log limits) and its resolved listener on the Docker bridge |
 
 ```
 Copyright (c) David Heinemeier Hansson
