@@ -11,9 +11,10 @@
     path: "{{ aws_tess }}"
     state: absent
 
+# libnotify stays: the base's own pieces need it.
 - name: Remove the AWS CLI
   community.general.pacman:
-    name: "{{ aws_pacman }}"
+    name: "{{ aws_pacman_removed }}"
     state: absent
     extra_args: --recursive
   become: true
