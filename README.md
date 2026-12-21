@@ -563,7 +563,8 @@ ImageMagick).
 ## Credits
 
 tesserarch ships none of these programs: it installs them from Arch's repositories and the AUR,
-each under its own licence, and only writes their configuration.
+each under its own licence, and only writes their configuration. The table names the programs the
+roles choose, not every library or build tool pacman brings in with them.
 
 The weather comes from [Open-Meteo](https://open-meteo.com), whose data is under CC BY 4.0; the
 weather panel names it. Its free API is for non-commercial use: a machine used commercially needs
@@ -594,7 +595,8 @@ enables the module accepts.
 | systemd | LGPL-2.1-or-later, GPL-2.0-or-later |
 | greetd | GPL-3.0-only |
 | ReGreet, Bash, GNU nano, yay, Ansible | GPL-3.0-or-later |
-| snap-pac, limine-snapper-sync, limine-mkinitcpio-hook | GPL |
+| snap-pac | GPL |
+| limine-snapper-sync, limine-mkinitcpio-hook | GPL-3.0 |
 | cage, xdg-desktop-portal-hyprland, libva-nvidia-driver, Catppuccin | MIT |
 | Hyprland, hyprlock, hypridle, hyprsunset, hyprpicker, sof-firmware | BSD-3-Clause |
 | Alacritty | Apache-2.0 or MIT |
@@ -607,7 +609,8 @@ enables the module accepts.
 | intel-media-driver | BSD-3-Clause, MIT |
 | nvidia-open | MIT, GPL-2.0-only |
 | linux-firmware, the CPU microcode, nvidia-utils | their vendors' redistribution licences |
-| libnotify, qrencode | LGPL-2.1-or-later |
+| libnotify | LGPL-2.1-or-later |
+| qrencode | its library LGPL-2.1-or-later, the package GPL |
 | PipeWire | MIT, LGPL-2.1-or-later |
 | WirePlumber, brightnessctl, grim, slurp, wf-recorder, tpm, tmux-resurrect, tmux-continuum, mise | MIT |
 | tmux | ISC (BSD-style) |
