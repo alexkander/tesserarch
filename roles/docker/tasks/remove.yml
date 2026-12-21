@@ -17,7 +17,7 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
-  loop: "{{ docker_commands | map('regex_replace', '^', docker_tess_dir ~ '/') + [docker_services_catalogue | dirname] }}"
+  loop: "{{ docker_commands | map('regex_replace', '^', docker_tess_dir ~ '/') + [docker_services_catalogue] }}"
   become: true
 
 - name: Find the local services' launcher entries
