@@ -58,13 +58,16 @@ starts in, prints a warning for the conditions marked *warned*, and stores them 
 ## Running it
 
 ```bash
-sudo chmod o+r /sys/class/powercap/intel-rapl:0/energy_uj   # power figures; lost on reboot
+sudo chmod o+r /sys/class/powercap/intel-rapl:0/energy_uj   # power figures
 tools/thermal-test run before-repaste --ambient 24.5
+sudo chmod o-r /sys/class/powercap/intel-rapl:0/energy_uj   # closed again
 tools/thermal-test list
 tools/thermal-test compare 2026-10-15-before-repaste 2026-10-15-after-repaste
 ```
 
-The `chmod` line is optional: without it the power columns stay empty. The tool prints the path of
+The `chmod` lines are optional: without them the power columns stay empty. The counter is closed
+to other users because its readings leak secrets through power analysis (CVE-2020-8694), so it is
+opened for the run only, and a reboot closes it too. The tool prints the path of
 the counter it found when it cannot read it. Leave the machine untouched for the 25 minutes.
 
 `tools/thermal-test summary <run> [--ambient C]` rebuilds a run's summary and report from
@@ -101,8 +104,8 @@ An agent can run the test without asking for anything to be installed:
   with the Python load is not comparable with a clean one.
 - Do not run it while the owner is working on the machine: it keeps every CPU at 100 % for the load
   phase. Ask first.
-- The power figures need the `chmod` above, which needs `sudo`: ask the owner to run it, or report
-  power as missing.
+- The power figures need the `chmod` above, which needs `sudo`: ask the owner to run it and to close
+  the counter again afterwards, or report power as missing.
 
 ## Reading the numbers
 

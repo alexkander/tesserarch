@@ -26,7 +26,9 @@ $XDG_STATE_HOME/tess/thermal), so different machines, or systems on one machine,
 mix. <run> is that directory's name. See docs/thermal-tests.md.
 
 Power figures need read access to the RAPL energy counter, which only root has after a
-boot: sudo chmod o+r /sys/class/powercap/intel-rapl:0/energy_uj
+boot: sudo chmod o+r /sys/class/powercap/intel-rapl:0/energy_uj for the run, and
+sudo chmod o-r on the same path afterwards. Every local program can read it meanwhile, and
+its readings leak secrets through power analysis (CVE-2020-8694).
 """
 
 # The test, fixed so that runs years apart or on other machines stay comparable.
