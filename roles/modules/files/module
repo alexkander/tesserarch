@@ -97,20 +97,27 @@ def list_modules(_args):
         print(f"{'on ' if name in on else 'off'}  {name:<{width}}  {description}")
 
 
+def change(name, names, verb):
+    known(name)
+    before = STATE.read_text() if STATE.exists() else None
+    save(names)
+    if apply(name) == 0:
+        print(f"Module {name} {verb}d.")
+        return
+    # A choice the role refused would stop every later ./bootstrap.sh at that role.
+    if before is None:
+        STATE.unlink(missing_ok=True)
+    else:
+        STATE.write_text(before)
+    sys.exit(f"The {name} role failed, so the module is left as it was. Fix the cause shown above and run tess module {verb} {name} again.")
+
+
 def enable(args):
-    known(args.name)
-    save(enabled() | {args.name})
-    if apply(args.name) != 0:
-        sys.exit(f"The {args.name} role failed. It stays enabled: fix the cause and run tess module enable {args.name} again, or disable it.")
-    print(f"Module {args.name} enabled.")
+    change(args.name, enabled() | {args.name}, "enable")
 
 
 def disable(args):
-    known(args.name)
-    save(enabled() - {args.name})
-    if apply(args.name) != 0:
-        sys.exit(f"The {args.name} role failed while removing it. Run tess module disable {args.name} again.")
-    print(f"Module {args.name} disabled.")
+    change(args.name, enabled() - {args.name}, "disable")
 
 
 def main(argv=None):

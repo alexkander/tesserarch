@@ -7,7 +7,7 @@
 
 - name: Refuse to remove the NFS client while shares are registered
   ansible.builtin.fail:
-    msg: "/etc/nfs-mounts/shares.json still lists shares: remove them with tess nfs remove, then disable the module."
+    msg: "/etc/nfs-mounts/shares.json still lists shares: remove them with tess nfs remove, then run tess module disable nfs again."
   when: nfs_registry.content is defined and nfs_registry.content | b64decode | from_json | length > 0
 
 - name: Remove tess nfs, the share manager and its dispatcher hook
