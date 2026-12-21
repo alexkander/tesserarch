@@ -2,13 +2,21 @@
 # OpenVPN's --up for SAML profiles (saml-tunnel): give the DNS servers the server pushed and the
 # profile's routing domains to systemd-resolved on the tunnel, then mark the tunnel connected
 # for tess vpn.
+set -f
 servers=""
 i=1
 while :; do
   eval "option=\${foreign_option_$i:-}"
   [ -n "$option" ] || break
   case $option in
-    "dhcp-option DNS "*) servers="$servers ${option#dhcp-option DNS }" ;;
+    "dhcp-option DNS "*)
+      server=${option#dhcp-option DNS }
+      # The server pushes it and root passes it on: only an address gets through.
+      case $server in
+        *[!0-9A-Fa-f.:]* | "") ;;
+        *) servers="$servers $server" ;;
+      esac
+      ;;
   esac
   i=$((i + 1))
 done
