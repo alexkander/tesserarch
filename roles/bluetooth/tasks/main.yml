@@ -16,3 +16,17 @@
     state: started
   become: true
   tags: [bluetooth]
+
+- name: Create the directory of tess's commands
+  ansible.builtin.file:
+    path: "{{ bluetooth_tess | dirname }}"
+    state: directory
+    mode: "0755"
+  tags: [bluetooth]
+
+- name: Install tess bluetooth, the Bluetooth panel's helper
+  ansible.builtin.copy:
+    src: bluetooth
+    dest: "{{ bluetooth_tess }}"
+    mode: "0755"
+  tags: [bluetooth]

@@ -13,7 +13,7 @@ Scope {
   required property var compositor
   property bool open: false
 
-  readonly property string script: Quickshell.env("HOME") + "/.config/hypr/scripts/bluetooth"
+  readonly property string script: Quickshell.env("HOME") + "/.local/lib/tess/bluetooth"
   readonly property string iconFont: "Font Awesome 7 Free"
   readonly property string brandFont: "Font Awesome 7 Brands"
 

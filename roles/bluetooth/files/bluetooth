@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'HELP' >&2
+usage: tess bluetooth VERB
+
+The Bluetooth panel's helper, through BlueZ; each verb also works from a terminal.
+
+  power on|off          turn the adapter on, or block it until turned on again
+  pair ADDRESS          pair, trust and connect a device
+  connect ADDRESS       connect a device, pairing it first if a pairing failed half-way
+  disconnect ADDRESS    disconnect a device
+  forget ADDRESS        disconnect and remove a device
+HELP
+  exit 2
+}
+
+powered() {
+  [[ $(timeout 2s bluetoothctl show 2>/dev/null) == *"Powered: yes"* ]]
+}
+
+power_on() {
+  powered && return
+  # BlueZ will not power an adapter that rfkill blocks; the block is also what survives a reboot.
+  rfkill unblock bluetooth
+  for _ in {1..15}; do
+    powered && return
+    sleep 0.2
+  done
+  ctl 5s power on
+}
+
+ctl() {
+  local limit=$1 out
+  shift
+  if ! out=$(timeout "$limit" bluetoothctl "$@" 2>&1); then
+    out=$(grep -v '^\[' <<<"$out" | grep . | tail -n 1)
+    echo "${out:-bluetoothctl $1 failed}" >&2
+    return 1
+  fi
+}
+
+[[ $# -ge 2 ]] || usage
+action=$1
+target=$2
+
+if [[ $action == power ]]; then
+  case $target in
+    on) power_on ;;
+    off) rfkill block bluetooth ;;
+    *) usage ;;
+  esac
+  exit 0
+fi
+
+[[ $target =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || usage
+
+case $action in
+  pair)
+    power_on
+    ctl 30s pair "$target"
+    ctl 5s trust "$target"
+    ctl 20s connect "$target"
+    ;;
+  connect)
+    power_on
+    # A pairing that failed half-way leaves the device trusted but unpaired, and it refuses a plain connect.
+    if [[ $(timeout 5s bluetoothctl info "$target" 2>/dev/null) != *"Paired: yes"* ]]; then
+      ctl 30s pair "$target"
+    fi
+    ctl 5s trust "$target" || true
+    ctl 20s connect "$target"
+    ;;
+  disconnect) ctl 10s disconnect "$target" ;;
+  forget)
+    ctl 10s disconnect "$target" || true
+    ctl 10s remove "$target"
+    ;;
+  *) usage ;;
+esac
