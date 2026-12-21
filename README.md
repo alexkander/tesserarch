@@ -464,7 +464,7 @@ on that machine, so a program or a configuration put there by other means stays.
 | `ansible` | ansible-lint |
 | `aws` | the AWS CLI, `tess aws` and the AWS SSO login panel |
 | `compose_key` | `Shift + Caps Lock` as Compose, Omarchy's emoji sequences and Fcitx5 to read them |
-| `docker` | Docker, Compose and Buildx in their own Btrfs subvolume, `docker` without sudo, the predefined local services, `tess services` and `tess volumes` |
+| `docker` | Docker, Compose and Buildx in their own Btrfs subvolume, `docker` without sudo, the predefined local services, `tess services` and `tess volumes`; the `docker` group it adds the user to is as good as root, so anything running as the user can take the machine |
 | `kubernetes` | kubectl, Helm, Flux, the Kubernetes Python client, and Freelens from the AUR |
 | `mise` | mise, its shims on the `PATH` and the tools in `mise_tools` |
 | `nfs` | the NFS client, `tess nfs` and the release of a vanished server's shares |
