@@ -566,7 +566,12 @@ tesserarch ships none of these programs: it installs them from Arch's repositori
 each under its own licence, and only writes their configuration.
 
 The weather comes from [Open-Meteo](https://open-meteo.com), whose data is under CC BY 4.0; the
-weather panel names it.
+weather panel names it. Its free API is for non-commercial use: a machine used commercially needs
+one of its paid plans, or the `weather` module off (`tess module disable weather`).
+
+The `vpn` module downloads Amazon's AWS Client VPN package for SAML profiles and runs only the
+OpenVPN inside it (GPL-2.0); the package as a whole comes under Amazon's own terms, which whoever
+enables the module accepts.
 
 | Program | Licence |
 | --- | --- |
