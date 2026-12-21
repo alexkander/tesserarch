@@ -1,0 +1,99 @@
+---
+- name: Provision a tesserarch desktop
+  hosts: workstation
+  gather_facts: true
+  environment:
+    SNAP_PAC_SKIP: "y"
+  roles:
+    - role: alexkander.tesserarch.packages
+      tags: [packages]
+    - role: alexkander.tesserarch.hardware
+      tags: [hardware]
+    - role: alexkander.tesserarch.snapshots
+      tags: [snapshots]
+    - role: alexkander.tesserarch.dotfiles
+      tags: [dotfiles]
+    - role: alexkander.tesserarch.modules
+      tags: [modules]
+    - role: alexkander.tesserarch.layer
+      tags: [layer]
+    - role: alexkander.tesserarch.hyprland
+      tags: [hyprland]
+    - role: alexkander.tesserarch.boot_splash
+      tags: [boot_splash]
+    - role: alexkander.tesserarch.greeter
+      tags: [greeter]
+    - role: alexkander.tesserarch.theme
+      tags: [theme]
+    - role: alexkander.tesserarch.wallpapers
+      tags: [wallpapers]
+    - role: alexkander.tesserarch.audio
+      tags: [audio]
+    - role: alexkander.tesserarch.network
+      tags: [network]
+    - role: alexkander.tesserarch.battery
+      tags: [battery]
+    - role: alexkander.tesserarch.bluetooth
+      tags: [bluetooth]
+    - role: alexkander.tesserarch.calendar
+      tags: [calendar]
+    - role: alexkander.tesserarch.weather
+      tags: [weather]
+    - role: alexkander.tesserarch.idle
+      tags: [idle]
+    - role: alexkander.tesserarch.night_light
+      tags: [night_light]
+    - role: alexkander.tesserarch.sysmon
+      tags: [sysmon]
+    - role: alexkander.tesserarch.clipboard
+      tags: [clipboard]
+    - role: alexkander.tesserarch.screenshots
+      tags: [screenshots]
+    - role: alexkander.tesserarch.displays
+      tags: [displays]
+    - role: alexkander.tesserarch.system_update
+      tags: [system_update]
+    - role: alexkander.tesserarch.keyring
+      tags: [keyring]
+    - role: alexkander.tesserarch.git
+      tags: [git]
+    - role: alexkander.tesserarch.recent_files
+      tags: [recent_files]
+    - role: alexkander.tesserarch.file_manager
+      tags: [file_manager]
+    - role: alexkander.tesserarch.backup
+      tags: [backup]
+    - role: alexkander.tesserarch.secrets
+      tags: [secrets]
+    - role: alexkander.tesserarch.tmux
+      tags: [tmux]
+    - role: alexkander.tesserarch.compose_key
+      tags: [compose_key]
+    - role: alexkander.tesserarch.mise
+      tags: [mise]
+    - role: alexkander.tesserarch.python
+      tags: [python]
+    - role: alexkander.tesserarch.ansible
+      tags: [ansible]
+    - role: alexkander.tesserarch.kubernetes
+      tags: [kubernetes]
+    - role: alexkander.tesserarch.opentofu
+      tags: [opentofu]
+    - role: alexkander.tesserarch.opencode
+      tags: [opencode]
+    - role: alexkander.tesserarch.docker
+      tags: [docker]
+    - role: alexkander.tesserarch.rclone
+      tags: [rclone]
+    - role: alexkander.tesserarch.tailnet
+      tags: [tailnet]
+    - role: alexkander.tesserarch.vpn
+      tags: [vpn]
+    - role: alexkander.tesserarch.nfs
+      tags: [nfs]
+    - role: alexkander.tesserarch.sync
+      tags: [sync]
+    - role: alexkander.tesserarch.aws
+      tags: [aws]
+    - role: alexkander.tesserarch.bar
+      tags: [bar]

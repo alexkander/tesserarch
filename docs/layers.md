@@ -23,7 +23,7 @@ repositories; a new machine then clones it and runs its `bootstrap.sh` instead o
 
 ```
 requirements.yml                  the base, pinned by git tag
-site.yml                          imports alexkander.tesserarch.site; a second play runs the layer's roles
+site.yml                          imports alexkander.tesserarch.site, or its three parts around the layer's roles
 bootstrap.sh                      installs Ansible and the pinned base, then runs site.yml
 ansible.cfg                       the inventory, and .collections/ as the place the base is installed
 inventory/hosts.yml               one host, workstation, provisioning itself
@@ -83,17 +83,30 @@ hyprland_bindings_extra:
   binding in `layer.lua` opens it through an `IpcHandler`. It follows the base's
   [panel rules](rules/panels.md) like the base's own panels.
 - **Roles.** What needs more than a file (packages, files under `/etc`, a service) gets a role in
-  the layer's `roles/`, run by a second play in `site.yml` and tagged with its name. It installs its
-  packages through the base's `packages` role:
+  the layer's `roles/`, tagged with its name. `site.yml` then imports the base's three playbooks in
+  place of `alexkander.tesserarch.site`, with the layer's play between the desktop and the end, so
+  the run's snapshot pair and its record cover the layer's roles too. It installs its packages
+  through the base's `packages` role:
 
   ```yaml
-  # site.yml, after the import
+  # site.yml
+  - name: Take a snapshot before this run
+    ansible.builtin.import_playbook: alexkander.tesserarch.begin
+
+  - name: Provision a tesserarch desktop
+    ansible.builtin.import_playbook: alexkander.tesserarch.desktop
+
   - name: Add this layer's own roles
     hosts: workstation
     gather_facts: true
+    environment:
+      SNAP_PAC_SKIP: "y"
     roles:
       - role: hello
         tags: [hello]
+
+  - name: Record this run and close its snapshot pair
+    ansible.builtin.import_playbook: alexkander.tesserarch.finish
   ```
 
   ```yaml

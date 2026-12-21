@@ -1,0 +1,12 @@
+---
+- name: Take a snapshot before this run
+  hosts: workstation
+  gather_facts: true
+  tasks:
+    - name: Take a snapshot before this run
+      ansible.builtin.include_role:
+        name: alexkander.tesserarch.snapshots
+        tasks_from: pre
+        apply:
+          tags: [always]
+      tags: [always]

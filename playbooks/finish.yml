@@ -1,0 +1,19 @@
+---
+- name: Record this run and close its snapshot pair
+  hosts: workstation
+  gather_facts: false
+  tasks:
+    - name: Record the version of this repository the run applied
+      ansible.builtin.include_role:
+        name: alexkander.tesserarch.system_update
+        tasks_from: record
+        apply:
+          tags: [always]
+      tags: [always]
+    - name: Close the snapshot pair of this run
+      ansible.builtin.include_role:
+        name: alexkander.tesserarch.snapshots
+        tasks_from: post
+        apply:
+          tags: [always]
+      tags: [always]
