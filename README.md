@@ -630,5 +630,5 @@ The code is under the [MIT licence](LICENSE). The wallpapers are under
 [CC BY 4.0](roles/wallpapers/LICENSE). The logo, the wordmark and the icons, in `assets/logo/`
 (dark and light, with and without their background, as SVG and PNG), are under the MIT licence too.
 
-tesserarch is not affiliated with or endorsed by Arch Linux. Arch Linux is a trademark of its
-respective owners; the logo only evokes its shape.
+tesserarch is not affiliated with or endorsed by Arch Linux, Omarchy, Hyprland or any other project
+or company it names. Arch Linux and the other names are trademarks of their respective owners.
