@@ -1,4 +1,22 @@
 ---
+# An earlier run cut short (Ctrl-C, a crash) never reached the always block that takes it away.
+- name: Take away a passwordless pacman grant an interrupted run left behind
+  ansible.builtin.file:
+    path: "{{ packages_aur_sudoers }}"
+    state: absent
+  become: true
+  when: packages_aur_wanted | length > 0
+
+- name: Take that grant away at every boot too
+  ansible.builtin.copy:
+    dest: "{{ packages_aur_tmpfiles }}"
+    content: "r {{ packages_aur_sudoers }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  when: packages_aur_wanted | length > 0
+
 - name: Check whether yay is installed
   ansible.builtin.command: pacman -T yay
   register: packages_yay_present
