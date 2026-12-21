@@ -31,10 +31,26 @@
   ansible.builtin.copy:
     src: "{{ item.src }}"
     dest: "{{ dotfiles_dest_root }}/{{ item.path }}"
-    mode: "{{ '0755' if item.path.startswith('.local/bin/') else '0644' }}"
+    mode: "{{ '0755' if item.path is match(dotfiles_command_dirs | map('regex_escape') | join('|')) else '0644' }}"
     follow: false
-    backup: true
+    backup: "{{ not item.path is match(dotfiles_command_dirs | map('regex_escape') | join('|')) }}"
   loop: "{{ dotfiles_tree | selectattr('state', 'eq', 'file') }}"
   loop_control:
     label: "{{ item.path }}"
+  tags: [dotfiles]
+
+- name: Find the copies earlier runs kept of replaced commands
+  ansible.builtin.find:
+    paths: "{{ dotfiles_command_dirs | map('regex_replace', '^', dotfiles_dest_root ~ '/') | list }}"
+    patterns: "*~"
+  register: dotfiles_command_backups
+  tags: [dotfiles]
+
+- name: Remove them, so tess does not list them as commands
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ dotfiles_command_backups.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
   tags: [dotfiles]
