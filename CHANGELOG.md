@@ -5,6 +5,23 @@ layer pins a version, and a major version tells it the release needs something f
 
 ## Unreleased
 
+## 0.2.3 - 2026-12-21
+
+- A run stops before changing anything unless `/` is Btrfs and Limine is installed.
+- The README says what tesserarch needs, what it changes outside the home, and how to update,
+  recover from a failed run and remove it; `docs/layers.md` how to publish a layer and switch a
+  machine to it. `docs/rules/` gains how to test a change and how to release.
+- New layers ignore `.env`, VPN profiles and keys.
+- `--check` runs through the `sync` module.
+- The clipboard and notifications panels, the clocks and `tess backup` follow `XDG_STATE_HOME` and
+  `XDG_CONFIG_HOME`.
+- Turning `docker` off no longer deletes `/usr/local/share/tess` as a whole.
+- mise tools such as `npm:<package>` are no longer installed again every run.
+- Turning `nfs`, `sync`, `tailnet` or `vpn` off removes the dependencies only they brought.
+- The Syncthing and tunnels panels look for their modules every five minutes when absent.
+- Licences: the wallpapers' CC BY 4.0 is declared in `galaxy.yml`, and the credits and notices are
+  completed.
+
 ## 0.2.2 - 2026-12-21
 
 - **A firewall**, the new core `firewall` role: ufw refuses incoming connections unless a rule lets
