@@ -85,12 +85,22 @@
     path: "{{ vpn_aws_openvpn_dir }}/acvc-openvpn"
   register: vpn_aws_openvpn
 
+# Root downloads it into a directory only root can write, so nothing swaps it between the check and the extraction.
+- name: Create a directory only root can write, for the AWS VPN Client package
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: awsvpnclient.
+  register: vpn_aws_download
+  become: true
+  when: not vpn_aws_openvpn.stat.exists
+
 - name: Download the AWS VPN Client package
   ansible.builtin.get_url:
     url: "{{ vpn_aws_client_url }}"
-    dest: "/tmp/awsvpnclient-{{ vpn_aws_client_version }}.deb"
+    dest: "{{ vpn_aws_download.path }}/awsvpnclient.deb"
     checksum: "sha512:{{ vpn_aws_client_sha512 }}"
-    mode: "0644"
+    mode: "0600"
+  become: true
   when: not vpn_aws_openvpn.stat.exists
 
 - name: Create the directory for AWS's OpenVPN
@@ -105,18 +115,21 @@
 - name: Extract only AWS's OpenVPN from the package
   ansible.builtin.shell: >-
     set -o pipefail &&
-    bsdtar -xOf /tmp/awsvpnclient-{{ vpn_aws_client_version }}.deb data.tar.zst
+    bsdtar -xOf {{ vpn_aws_download.path }}/awsvpnclient.deb data.tar.zst
     | bsdtar -x -C {{ vpn_aws_openvpn_dir }} --no-same-owner --strip-components 6
     ./opt/awsvpnclient/Service/Resources/openvpn
   args:
     executable: /bin/bash
     creates: "{{ vpn_aws_openvpn_dir }}/acvc-openvpn"
   become: true
+  when: not vpn_aws_openvpn.stat.exists
 
 - name: Remove the downloaded package
   ansible.builtin.file:
-    path: "/tmp/awsvpnclient-{{ vpn_aws_client_version }}.deb"
+    path: "{{ vpn_aws_download.path }}"
     state: absent
+  become: true
+  when: vpn_aws_download.path is defined
 
 - name: Create the directory for the SAML helpers
   ansible.builtin.file:
