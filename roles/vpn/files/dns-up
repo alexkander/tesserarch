@@ -1,7 +1,4 @@
 #!/bin/sh
-# OpenVPN's --up for SAML profiles (saml-tunnel): give the DNS servers the server pushed and the
-# profile's routing domains to systemd-resolved on the tunnel, then mark the tunnel connected
-# for tess vpn.
 set -f
 servers=""
 i=1

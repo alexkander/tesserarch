@@ -62,7 +62,6 @@ def log(message):
     print(f"tess vpn: {message}", file=sys.stderr)
 
 
-# --- registry --------------------------------------------------------------
 
 
 def load_registry():
@@ -103,7 +102,6 @@ def known(name, profiles):
         raise Failure(f"no profile named {name!r} (tess vpn list shows them)")
 
 
-# --- nmcli -----------------------------------------------------------------
 
 
 def nmcli(*args):
@@ -126,7 +124,6 @@ def active(profiles=None):
     return None
 
 
-# --- systemd ---------------------------------------------------------------
 
 
 def systemctl(*args, user=False):
@@ -147,7 +144,6 @@ def exists(name):
     return PREFIX + name in names
 
 
-# --- .ovpn -----------------------------------------------------------------
 
 
 def read_login(path):
@@ -180,7 +176,6 @@ def credentials(ovpn, given=None):
     return None
 
 
-# --- commands --------------------------------------------------------------
 
 
 def federated(ovpn):
@@ -330,7 +325,6 @@ def disconnect():
     notify(f"VPN {current} disconnected")
 
 
-# --- SAML session ------------------------------------------------------------
 
 
 def open_browser(url, entry):
