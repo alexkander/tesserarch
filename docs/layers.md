@@ -19,6 +19,22 @@ cd ~/repositories/my-layer
 machine runs, as a git repository with nothing committed. Push it wherever you keep your
 repositories; a new machine then clones it and runs its `bootstrap.sh` instead of the base's.
 
+```bash
+git add -A && git commit -m "feat: start my layer"
+git remote add origin <your repository's URL>
+git push -u origin main
+```
+
+A private repository needs the new machine to have access before it clones, such as `gh auth login`
+or an SSH key the host knows.
+
+### Switching a machine to its layer
+
+Once a machine runs a layer, it runs only the layer's `bootstrap.sh`. The base's own `bootstrap.sh`
+applies the base's inventory, which has no `modules`: on a machine without its own `modules.yml` it
+removes the layer's modules, and it neither copies the layer's overlay nor runs its roles. The
+base's clone is then needed only to try a change to the base (`TESSERARCH_DIR`), and can be deleted.
+
 ## What a layer holds
 
 ```
@@ -47,8 +63,9 @@ TESSERARCH_DIR=~/repositories/tesserarch ./bootstrap.sh
 
 ## Choices
 
-`inventory/group_vars/all/main.yml` sets the variables the base offers, all listed in the README's
-[Your own layer](../README.md#your-own-layer). A variable ending in `_extra` adds to the base's list
+`inventory/group_vars/all/main.yml` sets the variables the base offers; the README's
+[Your own layer](../README.md#your-own-layer) lists the main ones, and each role's
+`defaults/main.yml` holds the rest. A variable ending in `_extra` adds to the base's list
 or settings rather than replacing them:
 
 ```yaml
@@ -137,6 +154,21 @@ What differs from one machine to another stays on that machine, outside every re
   and `disable`; without it, the layer's `modules` and `modules_off` decide.
 - `~/.config/hypr/local.lua`: Hyprland settings for this machine alone, loaded last.
 
-`bootstrap.sh` passes both YAML files to every run when they exist. Starting values (clocks, the
+`bootstrap.sh` passes both YAML files to every run when they exist, as extra variables: one set
+there replaces the layer's, an `_extra` list included, so repeat the layer's items to keep them.
+
+```yaml
+# ~/.config/tesserarch/vars.yml
+battery_charge_stop: 80
+firewall_allowed:
+  - {port: 8080, proto: tcp, comment: dev server for the phone}
+```
+
+```yaml
+# ~/.config/tesserarch/modules.yml, as tess module writes it
+modules: [docker, tmux]
+modules_off: [weather]
+```
+ Starting values (clocks, the
 weather's place, the git identity) are written only when the machine has none of its own, and its
 commands change them from then on.
