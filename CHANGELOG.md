@@ -5,6 +5,8 @@ layer pins a version, and a major version tells it the release needs something f
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-21
+
 - `tess git identity` no longer adds the machine to `user.name`, nor does `tess git rule add`;
   `--machine` is gone. Run `tess git identity --yes` once to drop it from a name set before.
 
