@@ -99,8 +99,9 @@ hyprland_bindings_extra:
 - **Panels.** A QML file in the overlay's `.config/quickshell/plugins/` is loaded by the bar as one
   more panel. Its root is a `Scope`; it reaches the base's components with `import ".."` and makes
   its own `Theme {}` for the colours and `Compositor {}` for the screen and the compositor, and a
-  binding in `layer.lua` opens it through an `IpcHandler`. It follows the base's
-  [panel rules](rules/panels.md) like the base's own panels.
+  binding in `layer.lua` opens it through an `IpcHandler`. A `barItem` property holding a
+  `Component` puts that item in the bar too, beside the base's indicators, once per screen. It
+  follows the base's [panel rules](rules/panels.md) like the base's own panels.
 - **Roles.** What needs more than a file (packages, files under `/etc`, a service) gets a role in
   the layer's `roles/`, tagged with its name. `site.yml` then imports the base's three playbooks in
   place of `alexkander.tesserarch.site`, with the layer's play between the desktop and the end, so

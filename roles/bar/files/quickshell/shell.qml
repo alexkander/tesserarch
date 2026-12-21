@@ -20,7 +20,12 @@ ShellRoot {
     id: compositor
   }
 
+  property list<QtObject> plugins: []
+
   Instantiator {
+    onObjectAdded: (index, object) => root.plugins = [...root.plugins, object]
+    onObjectRemoved: (index, object) => root.plugins = root.plugins.filter(plugin => plugin !== object)
+
     model: FolderListModel {
       folder: Qt.resolvedUrl("plugins")
       nameFilters: ["*.qml"]
@@ -292,6 +297,18 @@ ShellRoot {
             verticalCenter: parent.verticalCenter
           }
           spacing: 14
+
+          Repeater {
+            model: root.plugins
+
+            Loader {
+              required property var modelData
+              anchors.verticalCenter: parent.verticalCenter
+              active: !!modelData.item?.barItem
+              visible: active
+              sourceComponent: modelData.item?.barItem ?? null
+            }
+          }
 
           Text {
             anchors.verticalCenter: parent.verticalCenter
