@@ -65,7 +65,8 @@ Scope {
       Quickshell.execDetached(["alacritty", "--class", "tess-update", "-e", "bash", "-c", "fwupdmgr update; read -p 'Press Enter to close.'"])
       open = false
     } else if (selected.startsWith("news.")) {
-      Quickshell.execDetached(["xdg-open", news[Number(selected.slice(5))].link])
+      const link = news[Number(selected.slice(5))].link
+      if (/^https:\/\//.test(link)) Quickshell.execDetached(["xdg-open", link])
       open = false
     }
   }
