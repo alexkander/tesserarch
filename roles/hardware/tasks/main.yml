@@ -37,7 +37,7 @@
     msg: >-
       This NVIDIA GPU predates Turing, so the current driver does not support it. It stays on nouveau;
       the legacy driver is nvidia-580xx-dkms in the AUR.
-  when: hardware_nvidia_ids and not hardware_nvidia_gsp
+  when: hardware_nvidia_ids | length > 0 and not hardware_nvidia_gsp
   tags: [hardware]
 
 - name: Create the session environment directory
