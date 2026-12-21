@@ -26,13 +26,13 @@ FORGES = {
 }
 
 
-class Fail(Exception):
+class Failure(Exception):
     pass
 
 
 def key_path(name):
     if not name or "/" in name or name.startswith("."):
-        raise Fail(f"{name!r} is not a key name: use a word such as github or nas")
+        raise Failure(f"{name!r} is not a key name: use a word such as github or nas")
     return SSH / f"{name}_id_{TYPE}"
 
 
@@ -63,7 +63,7 @@ def new(args):
 def show(args):
     pub = Path(f"{key_path(args.name)}.pub")
     if not pub.exists():
-        raise Fail(f"no key {args.name}: tess ssh-key new {args.name}")
+        raise Failure(f"no key {args.name}: tess ssh-key new {args.name}")
     print(pub.read_text().strip())
 
 
@@ -93,7 +93,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Fail as failure:
+    except Failure as failure:
         sys.exit(f"tess ssh-key: {failure}")
     except KeyboardInterrupt:
         sys.exit(130)

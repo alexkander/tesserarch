@@ -90,7 +90,7 @@ An empty passphrase stands for {EMPTY}, which protects nothing.
 """
 
 
-class Fail(Exception):
+class Failure(Exception):
     pass
 
 
@@ -100,7 +100,7 @@ def say(colour, text):
 
 def need_terminal(verb):
     if not sys.stdin.isatty():
-        raise Fail(f"{verb} asks for a passphrase: run it in a terminal")
+        raise Failure(f"{verb} asks for a passphrase: run it in a terminal")
 
 
 def confirm(question):
@@ -139,11 +139,11 @@ def mount_one(verb):
         print(f"  {n}. {device['path']}  {device.get('label') or ''}  {device.get('size') or ''}")
     answer = input("Mount which? ").strip()
     if not answer.isdigit() or not 1 <= int(answer) <= len(candidates):
-        raise Fail("no drive chosen")
+        raise Failure("no drive chosen")
     done = subprocess.run(["udisksctl", "mount", "--block-device", candidates[int(answer) - 1]["path"]],
                           capture_output=True, text=True)
     if done.returncode != 0:
-        raise Fail(f"udisksctl could not mount it: {done.stderr.strip()}")
+        raise Failure(f"udisksctl could not mount it: {done.stderr.strip()}")
     return drives()
 
 
@@ -153,17 +153,17 @@ def choose_drive(given, verb):
         if path.name == FOLDER:
             path = path.parent
         if not path.is_dir():
-            raise Fail(f"no folder {path}")
+            raise Failure(f"no folder {path}")
         return path
     found = drives() or (mount_one(verb) if shutil.which("udisksctl") else [])
     if not found:
-        raise Fail(f"no drive mounted under /run/media/{getpass.getuser()}; plug one in, or pass a folder")
+        raise Failure(f"no drive mounted under /run/media/{getpass.getuser()}; plug one in, or pass a folder")
     need_terminal(verb)
     for n, path in enumerate(found, 1):
         print(f"  {n}. {path}")
     answer = input("Which drive? ").strip()
     if not answer.isdigit() or not 1 <= int(answer) <= len(found):
-        raise Fail("no drive chosen")
+        raise Failure("no drive chosen")
     return found[int(answer) - 1]
 
 
@@ -193,7 +193,7 @@ def run_age(args, passphrase):
     status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
     if status != 0:
         lines = [line for line in said.splitlines() if "error" in line.lower()]
-        raise Fail("age failed: " + (lines[0].split("error:", 1)[-1].strip() if lines else "no reason given"))
+        raise Failure("age failed: " + (lines[0].split("error:", 1)[-1].strip() if lines else "no reason given"))
 
 
 def through_fifo(age_args, passphrase, worker, mode):
@@ -221,7 +221,7 @@ def through_fifo(age_args, passphrase, worker, mode):
                     pass
                 thread.join(5)
         if errors:
-            raise Fail(f"the archive stream failed: {errors[0]}")
+            raise Failure(f"the archive stream failed: {errors[0]}")
 
 
 def wait_closed(process):
@@ -312,7 +312,7 @@ def volumes_into(tar, private):
     staging.mkdir()
     done = subprocess.run([str(command), "backup"], cwd=staging)
     if done.returncode != 0:
-        raise Fail("tess volumes backup failed; nothing written")
+        raise Failure("tess volumes backup failed; nothing written")
     for folder in staging.iterdir():
         for archive in sorted(folder.glob("*.tar.gz")):
             tar.add(archive, arcname=f"volumes/{archive.name}")
@@ -357,7 +357,7 @@ def backup(args):
             wait_closed(entry["close"])
     first = getpass.getpass("Passphrase for this backup (empty for none): ")
     if getpass.getpass("Again: ") != first:
-        raise Fail("the two passphrases differ; nothing written")
+        raise Failure("the two passphrases differ; nothing written")
     if not first:
         say("33", f"No passphrase: anyone with the drive opens it, with age -d and {EMPTY}.")
     target = drive / FOLDER
@@ -394,7 +394,7 @@ def list_backups(args):
     target = choose_drive(args.source, "list") / FOLDER
     found = archives(target)
     if not found:
-        raise Fail(f"no backups in {target}")
+        raise Failure(f"no backups in {target}")
     for path in found:
         print(f"  {path.name}  {path.stat().st_size // 1048576} MB")
 
@@ -421,7 +421,7 @@ def restore(args):
     found = archives(target)
     archive = target / args.archive if args.archive else (found[-1] if found else None)
     if not archive or not archive.is_file():
-        raise Fail(f"no backup to restore in {target}")
+        raise Failure(f"no backup to restore in {target}")
     need_terminal("restore")
     for entry in included():
         if entry.get("close"):
@@ -574,7 +574,7 @@ def main(argv=None):
         return 1
     try:
         args.func(args)
-    except Fail as error:
+    except Failure as error:
         print(f"tess backup: {error}", file=sys.stderr)
         return 1
     except (KeyboardInterrupt, EOFError):
