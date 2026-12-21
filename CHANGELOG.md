@@ -5,6 +5,8 @@ layer pins a version, and a major version tells it the release needs something f
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-21
+
 - A bar plugin can put its own indicator in the bar, through a `barItem` component.
 
 ## 0.2.3 - 2026-12-21
