@@ -29,10 +29,12 @@
   notify: Reload systemd
 
 # The registered profiles stay in NetworkManager, so enabling the module again brings them back.
+# libnotify and libarchive stay: the base's own pieces need them.
 - name: Remove the NetworkManager OpenVPN plugin
   community.general.pacman:
-    name: networkmanager-openvpn
+    name: "{{ vpn_pacman_removed }}"
     state: absent
+    extra_args: --recursive
   become: true
 
 - name: Unmark the vpn module

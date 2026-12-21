@@ -36,10 +36,12 @@
   when: tailnet_present.rc == 0
 
 # The node's identity in /var/lib/tailscale stays, so enabling the module again rejoins as the same machine.
+# libnotify stays: the base's own pieces need it.
 - name: Remove Tailscale
   community.general.pacman:
-    name: tailscale
+    name: "{{ tailnet_pacman_removed }}"
     state: absent
+    extra_args: --recursive
   become: true
 
 - name: Unmark the tailnet module

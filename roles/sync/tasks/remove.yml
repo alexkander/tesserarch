@@ -39,6 +39,7 @@
   community.general.pacman:
     name: "{{ sync_pacman }}"
     state: absent
+    extra_args: --recursive
   become: true
 
 - name: Unmark the sync module

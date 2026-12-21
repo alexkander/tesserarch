@@ -25,6 +25,7 @@
   community.general.pacman:
     name: "{{ nfs_pacman }}"
     state: absent
+    extra_args: --recursive
   become: true
 
 - name: Unmark the nfs module

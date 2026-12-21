@@ -1,5 +1,6 @@
 ---
 vpn_pacman: [networkmanager-openvpn, libnotify, libarchive]
+vpn_pacman_removed: [networkmanager-openvpn]
 vpn_tess_dir: "{{ ansible_facts.env.HOME }}/.local/lib/tess"
 vpn_home_dns_domains: []
 vpn_home_gateway_macs: "{{ tailnet_home_gateway_macs | default([]) }}"
