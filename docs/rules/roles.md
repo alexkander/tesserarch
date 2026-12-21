@@ -25,3 +25,8 @@ Every piece of the desktop is an Ansible role in `roles/`, run by `playbooks/sit
   [agnostic rule](agnostic.md) asks.
 - **A role's commands go under `tess`.** A command a person runs from a terminal is an executable
   `~/.local/lib/tess/<name>`, installed by its role and run as `tess <name>`; it answers `--help`.
+- **The README follows the role.** A new role, module or user-facing variable changes the README in
+  the same commit: its row in *What it sets up today* (with its shortcut), in *Pieces*, in *Optional
+  modules* for a module, in *Your own layer* for a variable a layer would set, and in *Credits* for
+  each program it installs with that program's licence; and a line in the CHANGELOG's *Unreleased*.
+  A role that runs in every run goes in `playbooks/desktop.yml`, tagged with its name.
