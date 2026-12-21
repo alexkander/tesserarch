@@ -19,6 +19,7 @@ Scope {
 
   readonly property string iconFont: "Font Awesome 7 Free"
   readonly property string command: Quickshell.env("HOME") + "/.local/bin/tess"
+  property bool installed: true
   readonly property var folders: report?.folders ?? []
   readonly property var peers: report?.peers ?? []
   readonly property bool present: folders.length > 0 || peers.length > 0
@@ -141,12 +142,15 @@ Scope {
     }
     stderr: StdioCollector {
       // tess answers with its usage when the module that brings the command is not installed.
-      onStreamFinished: if (text.trim() && !text.startsWith("usage: tess ")) sync.failure = text.trim().split("\n").pop().replace(/^tess sync: /, "")
+      onStreamFinished: {
+        sync.installed = !text.startsWith("usage: tess ")
+        if (text.trim() && sync.installed) sync.failure = text.trim().split("\n").pop().replace(/^tess sync: /, "")
+      }
     }
   }
 
   Timer {
-    interval: sync.open ? 2000 : 15000
+    interval: !sync.installed ? 300000 : sync.open ? 2000 : 15000
     running: true
     repeat: true
     onTriggered: sync.refresh()

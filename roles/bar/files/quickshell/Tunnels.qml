@@ -155,7 +155,7 @@ Scope {
   }
 
   Timer {
-    interval: tunnels.open ? 3000 : 15000
+    interval: tunnels.tailnet === "absent" && !tunnels.vpnInstalled ? 300000 : tunnels.open ? 3000 : 15000
     running: true
     repeat: true
     triggeredOnStart: true
