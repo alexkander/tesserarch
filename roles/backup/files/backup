@@ -22,8 +22,9 @@ FOLDER = "tess-backup"
 SUFFIX = ".tar.age"
 EMPTY = "tess-backup-empty-passphrase"
 STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "tess/backup"
-REPO_RECORD = HOME / ".config/tesserarch/repo"
-SETTINGS = HOME / ".config/tesserarch/backup.json"
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "tesserarch"
+REPO_RECORD = CONFIG / "repo"
+SETTINGS = CONFIG / "backup.json"
 ELECTRON_CACHES = ["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "Crashpad", "logs"]
 CHROMIUM_CACHES = ["*/Cache", "*/Code Cache", "*/GPUCache", "*/DawnGraphiteCache", "*/DawnWebGPUCache",
                    "*/Service Worker/CacheStorage", "*/Service Worker/ScriptCache", "ShaderCache",
